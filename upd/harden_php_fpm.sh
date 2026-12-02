@@ -104,6 +104,16 @@ update_file() {
     pending=
 }
 
+for phpdir in /etc/php/*; do
+    [ -d "$phpdir/fpm/conf.d" ] || continue
+    [ -f "$phpdir/mods-available/ffi.ini" ] || continue
+
+    phpversion="${phpdir##*/}"
+
+    echo "Disabling FFI for PHP $phpversion FPM"
+    phpdismod -v "$phpversion" -s fpm ffi || echo "Failed to disable FFI for PHP $phpversion FPM" >&2
+done
+
 for file in "$templates"/apache2/*.sh; do
     if grep -Eq '^[[:space:]]*pool_conf="\[' "$file"; then
         update_file "$file" harden_pools "$file" 1
