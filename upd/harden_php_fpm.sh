@@ -128,7 +128,7 @@ for file in "$templates"/{php-fpm,php5-fpm}/socket.tpl \
 done
 files=()
 
-for ini in /etc/php/*/fpm/php.ini /etc/php5/fpm/php.ini; do
+for ini in /etc/php/*/fpm/php.ini /etc/php/*/fpm/php-ioncube.ini /etc/php5/fpm/php.ini; do
     [[ -f $ini ]] || continue
     fpm=${ini%/*}
     version=${fpm%/fpm}
@@ -139,8 +139,11 @@ for ini in /etc/php/*/fpm/php.ini /etc/php5/fpm/php.ini; do
         service=php5-fpm
         binary=/usr/sbin/php5-fpm
     fi
+    iouncube=0
     if [[ -e $fpm/php-ioncube.ini ]]; then
-        echo "Review the separate ionCube FPM configuration in $fpm/php-ioncube.ini" >&2
+        #echo "Review the separate ionCube FPM configuration in $fpm/php-ioncube.ini" >&2
+        iouncube=1
+        service="php$version-fpm-ioncube"
     fi
     # Debian scans conf.d after php.ini. Report conflicting local overrides
     # without editing shared mods-available files used by other SAPIs.
@@ -156,17 +159,23 @@ for ini in /etc/php/*/fpm/php.ini /etc/php5/fpm/php.ini; do
         ' "$extra"
     done
     update_file "$ini" harden_ini "$ini"
-    for file in "$fpm"/pool.d/*.conf; do
+    for file in "$fpm"/pool.d/*.conf "$fpm"/pool.d-ioncube/*.conf; do
         update_file "$file" harden_pools "$file" 0
     done
     if (( ${#files[@]} )); then
         if systemctl is-active --quiet "$service"; then
             if [ -x "$binary" ]; then
-                echo "=== Executing: $binary -t"
-                "$binary" -t
-                restart_failed=$service
-                systemctl restart "$service"
-                restart_failed=
+                if [ $iouncube -eq 0 ]; then
+                    echo "=== Executing: $binary -t"
+                    "$binary" -t
+                    restart_failed=$service
+                    systemctl restart "$service"
+                    restart_failed=
+                else
+                    echo "=== Restarting $service"
+                    systemctl restart "$service"
+                    restart_failed=
+                fi
             else
                 echo "=== $binary is not executable"
             fi
