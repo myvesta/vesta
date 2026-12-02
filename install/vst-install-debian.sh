@@ -2232,6 +2232,7 @@ touch /usr/local/vesta/data/upgrades/fix-website-permissions-for-all-websites-on
 touch /usr/local/vesta/data/upgrades/fixssl.conf
 touch /usr/local/vesta/data/upgrades/fixssl.conf2
 touch /usr/local/vesta/data/upgrades/detect-services-state-change
+touch /usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions
 
 # Secret URL
 secretquery=''

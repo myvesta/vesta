@@ -1,4 +1,10 @@
 #!/bin/bash
+
+if [ -f /usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions ]; then
+    echo "== PHP-FPM sockets permissions already hardened"
+    exit 0
+fi
+
 # Harden Debian PHP-FPM installations and the templates used on domain rebuild.
 set -euo pipefail
 shopt -s nullglob
@@ -159,3 +165,7 @@ for ini in /etc/php/*/fpm/php.ini /etc/php5/fpm/php.ini; do
         files=()
     fi
 done
+
+touch /usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions
+echo "== PHP-FPM sockets permissions hardened"
+exit 0

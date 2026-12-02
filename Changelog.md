@@ -1,6 +1,6 @@
 Version 0.9.9-0-23 [2026-12-02]
 ==================================================
-* Security fix for PHP-FPM sockets permissions
+* Security fix for PHP-FPM sockets permissions (credits to: Tadas Ž.)
 
 Version 0.9.9-0-22 [2026-11-06]
 ==================================================

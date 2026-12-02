@@ -36,6 +36,12 @@ else
     systemctl enable vesta
 fi
 
+# Harden PHP-FPM sockets permissions
+if [ ! -f "/usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions" ]; then
+    echo "== Harden PHP-FPM sockets permissions"
+    bash /usr/local/vesta/upd/harden_php_fpm.sh
+fi
+
 /usr/local/vesta/bin/v-ensure-poold-folders-not-empty
 
 if [ ! -d "/usr/local/vesta/data/upgrades" ]; then
