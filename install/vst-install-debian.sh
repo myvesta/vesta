@@ -2146,6 +2146,9 @@ if [ "$release" -eq 13 ]; then
   service php8.4-fpm restart
 fi
 
+bash "$VESTA/upd/harden_php_fpm.sh"
+check_result $? "could not harden PHP-FPM"
+
 # echo "=== Patching rcube_vcard.php"
 # wget -nv https://c.myvestacp.com/tools/patches/rcube_vcard.patch -O /root/rcube_vcard.patch
 # patch /usr/share/roundcube/program/lib/Roundcube/rcube_vcard.php < /root/rcube_vcard.patch
