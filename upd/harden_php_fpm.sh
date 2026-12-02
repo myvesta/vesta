@@ -151,11 +151,15 @@ for ini in /etc/php/*/fpm/php.ini /etc/php5/fpm/php.ini; do
     done
     if (( ${#files[@]} )); then
         if systemctl is-active --quiet "$service"; then
-            echo "=== Executing: $binary -t"
-            "$binary" -t
-            restart_failed=$service
-            systemctl restart "$service"
-            restart_failed=
+            if [ -x "$binary" ]; then
+                echo "=== Executing: $binary -t"
+                "$binary" -t
+                restart_failed=$service
+                systemctl restart "$service"
+                restart_failed=
+            else
+                echo "=== $binary is not executable"
+            fi
         else
             status=$?
             case $status in
