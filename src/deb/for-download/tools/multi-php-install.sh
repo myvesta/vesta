@@ -504,10 +504,15 @@ fi
 
 # Fixing php.ini files to have the correct disable_functions line
 /usr/local/vesta/bin/v-fix-php-ini-disable-functions
+
+# Harden PHP-FPM sockets permissions
+if [ -f "/usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions" ]; then
+    rm -f /usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions
+fi
 bash "$fpm_patch" || exit 1
 
-echo "=== Running once again: apt update && apt upgrade -y"
-/usr/local/vesta/bin/v-commander 'u' 'g'
+# echo "=== Running once again: apt update && apt upgrade -y"
+# /usr/local/vesta/bin/v-commander 'u' 'g'
 
-echo "==Everything done."
+echo "== Everything done."
 echo ""
