@@ -497,6 +497,12 @@ if [ "$web" != 'no' ] && [ ! -z "$WEB_SYSTEM" ]; then
     fi
 fi
 
+restore_dns_error() {
+    rm -rf -- "$tmpdir"
+    sed -i "/ $user /d" "$VESTA/data/queue/backup.pipe"
+    check_result "$E_PARSING" "$1"
+}
+
 # Restoring dns domains
 if [ "$dns" != 'no' ] && [ ! -z "$DNS_SYSTEM" ]; then
     echo -e  "\n-- DNS --" |tee -a $tmpdir/restore.log
@@ -516,8 +522,10 @@ if [ "$dns" != 'no' ] && [ ! -z "$DNS_SYSTEM" ]; then
     for domain in $domains; do
         echo -e "$(date "+%F %T") $domain" |tee -a $tmpdir/restore.log
 
+        [[ $domain =~ ^[[:alnum:]][[:alnum:].-]*$ && $domain != *..* ]] ||
+            restore_dns_error "Invalid DNS domain in backup"
         # Checking domain existance
-        check_config=$(grep "DOMAIN='$domain'" $USER_DATA/dns.conf)
+        check_config=$(grep -F "DOMAIN='$domain'" "$USER_DATA/dns.conf")
         if [ -z "$check_config" ]; then
             check_new=$(is_domain_new 'dns' $domain)
             if [ ! -z "$check_new" ]; then
@@ -529,20 +537,16 @@ if [ "$dns" != 'no' ] && [ ! -z "$DNS_SYSTEM" ]; then
             fi
         fi
 
-        # Unpacking domain container
-        tar xf $BACKUP/$backup -C $tmpdir ./dns/$domain
-        if [ "$?" -ne 0 ]; then
-            rm -rf $tmpdir
-            error="Can't unpack $domain dns container"
-            echo "$error" |$SENDMAIL -s "$subj" $email $notify
-            sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
-            check_result "$E_PARSING" "$error"
-        fi
+        # Read the two members into private files, before changing either live file.
+        member="./dns/$domain/vesta"
+        tar -xOf "$BACKUP/$backup" "$member/dns.conf" > "$tmpdir/domain.input" &&
+            tar -xOf "$BACKUP/$backup" "$member/$domain.conf" > "$tmpdir/records.input" &&
+            parse_dns_domain "$(<"$tmpdir/domain.input")" && [[ $DOMAIN == "$domain" ]] &&
+            restore_dns_records < "$tmpdir/records.input" > "$tmpdir/records.checked" ||
+            restore_dns_error "Invalid DNS backup for $domain"
 
         # Restoring dns.conf
         if [ -z "$check_config" ]; then
-            eval $(cat $tmpdir/dns/$domain/vesta/dns.conf)
-
             # Checking ip address
             check_ip=$(is_ip_valid $IP $user)
             if [ ! -z "$check_ip" ]; then
@@ -566,7 +570,8 @@ if [ "$dns" != 'no' ] && [ ! -z "$DNS_SYSTEM" ]; then
         fi
 
         # Restoring dns records
-        cp -f $tmpdir/dns/$domain/vesta/$domain.conf $USER_DATA/dns/
+        chmod 660 "$tmpdir/records.checked" && cp -- "$tmpdir/records.checked" "$USER_DATA/dns/$domain.conf" ||
+            check_result "$E_DISK" "Could not restore DNS records"
 
         # Rebuilding dns domain
         rebuild_dns_domain_conf
