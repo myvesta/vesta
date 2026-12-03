@@ -108,9 +108,16 @@ for phpdir in /etc/php/*; do
     [ -d "$phpdir/fpm/conf.d" ] || continue
     [ -f "$phpdir/mods-available/ffi.ini" ] || continue
 
-    phpversion="${phpdir##*/}"
+    print_debug=1
+    if [ ! -f "$phpdir/mods-enabled/ffi.ini" ]; then
+        print_debug=0
+    fi
 
-    echo "Disabling FFI for PHP $phpversion FPM"
+    if [ $print_debug -eq 1 ]; then
+        echo "Disabling FFI for PHP $phpversion FPM"
+    fi
+
+    phpversion="${phpdir##*/}"
     phpdismod -v "$phpversion" -s fpm ffi || echo "Failed to disable FFI for PHP $phpversion FPM" >&2
 done
 
@@ -121,8 +128,7 @@ for file in "$templates"/apache2/*.sh; do
         echo "Review custom pool generator $file" >&2
     fi
 done
-for file in "$templates"/{php-fpm,php5-fpm}/socket.tpl \
-        /usr/local/vesta/src/deb/for-download/tools/default-pool.d/*/www.conf; do
+for file in "$templates"/{php-fpm,php5-fpm}/socket.tpl; do
     [[ -f $file ]] || continue
     update_file "$file" harden_pools "$file" 0
 done
