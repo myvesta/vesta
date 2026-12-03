@@ -736,21 +736,24 @@ if [ "$db" != 'no' ] && [ ! -z "$DB_SYSTEM" ]; then
     done
 fi
 
+restore_cron_error() {
+    rm -rf -- "$tmpdir"
+    sed -i "/ $user /d" "$VESTA/data/queue/backup.pipe"
+    check_result "$E_PARSING" "$1"
+}
+
 # Restoring cron jobs
 if [ "$cron" != 'no' ] && [ ! -z "CRON_SYSTEM" ]; then
     echo -e  "\n-- CRON --" |tee -a $tmpdir/restore.log
 
-    # Unpacking cron container
-    tar xf $BACKUP/$backup -C $tmpdir ./cron
-    if [ "$?" -ne 0 ]; then
-        rm -rf $tmpdir
-        error="Can't unpack cron container"
-        echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
-        check_result "$E_PARSING" "$error"
-    fi
-
-    jobs=$(wc -l $tmpdir/cron/cron.conf |cut -f 1 -d' ')
+    # Validate the entire private copy before replacing cron.conf or the spool.
+    tar -xOf "$BACKUP/$backup" ./cron/cron.conf > "$tmpdir/cron.input" ||
+        restore_cron_error "Cannot read cron backup"
+    while IFS= read -r line || [[ -n $line ]]; do
+        read_cron_record "$line" || restore_cron_error "Invalid cron backup"
+        printf '%s\n' "$line" || check_result "$E_DISK" "Cannot stage cron backup"
+    done < "$tmpdir/cron.input" > "$tmpdir/cron.checked" || check_result "$E_DISK" "Cannot stage cron backup"
+    jobs=$(wc -l < "$tmpdir/cron.checked")
     if [ "$jobs" -eq 1 ]; then
         echo -e "$(date "+%F %T") $jobs cron job" |tee -a $tmpdir/restore.log
     else
@@ -758,7 +761,8 @@ if [ "$cron" != 'no' ] && [ ! -z "CRON_SYSTEM" ]; then
     fi
 
     # Restoring cron jobs
-    cp $tmpdir/cron/cron.conf $USER_DATA/cron.conf
+    cp -- "$tmpdir/cron.checked" "$USER_DATA/cron.conf" ||
+        check_result "$E_DISK" "Could not restore cron configuration"
 
     # Rebuilding cron jobs
     sync_cron_jobs

@@ -17,7 +17,7 @@ hour=$3
 day=$4
 month=$5
 wday=$6
-command=$(echo $7 |sed "s/'/%quote%/g")
+command=$7
 job=$8
 
 restart='yes'
@@ -62,11 +62,12 @@ time=$(echo "$time_n_date" |cut -f 1 -d \ )
 date=$(echo "$time_n_date" |cut -f 2 -d \ )
 
 # Concatenating cron string
+command=${command//\'/%quote%}
 str="JOB='$job' MIN='$min' HOUR='$hour' DAY='$day' MONTH='$month' WDAY='$wday'"
 str="$str CMD='$command' SUSPENDED='$suspended' TIME='$time' DATE='$date'"
 
 # Adding to crontab
-echo "$str" >> $VESTA/data/users/$user/cron.conf
+printf '%s\n' "$str" >> $VESTA/data/users/$user/cron.conf
 
 # Changing permissions
 chmod 660 $VESTA/data/users/$user/cron.conf

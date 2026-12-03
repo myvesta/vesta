@@ -553,6 +553,17 @@ sort_cron_jobs() {
     mv -f $USER_DATA/cron.tmp $USER_DATA/cron.conf
 }
 
+# Match the legacy on-disk format without running it as shell input.
+read_cron_record() {
+    local schedule="([0-9*/,-]+)" pattern
+    pattern="^JOB='([0-9]+)' MIN='$schedule' HOUR='$schedule' DAY='$schedule' MONTH='$schedule' WDAY='$schedule'"
+    pattern+=" CMD='([^']*)' SUSPENDED='(yes|no)' TIME='[0-9:]+' DATE='[0-9-]+'$"
+    [[ $1 != *$'\r'* && $1 != *$'\n'* && $1 =~ $pattern ]] || return 1
+    MIN=${BASH_REMATCH[2]} HOUR=${BASH_REMATCH[3]} DAY=${BASH_REMATCH[4]}
+    MONTH=${BASH_REMATCH[5]} WDAY=${BASH_REMATCH[6]}
+    CMD=${BASH_REMATCH[7]} SUSPENDED=${BASH_REMATCH[8]}
+}
+
 # Sync cronjobs with system cron
 sync_cron_jobs() {
     source $USER_DATA/user.conf
@@ -566,8 +577,8 @@ sync_cron_jobs() {
         echo "MAILTO=$CONTACT" > $crontab
         echo 'CONTENT_TYPE="text/plain; charset=utf-8"' >> $crontab
     fi
-    while read line; do
-        eval $line
+    while IFS= read -r line || [[ -n $line ]]; do
+        read_cron_record "$line" || check_result "$E_PARSING" "Invalid cron record"
         if [ "$SUSPENDED" = 'no' ]; then
             echo "$MIN $HOUR $DAY $MONTH $WDAY $CMD" |\
                 sed -e "s/%quote%/'/g" -e "s/%dots%/:/g" \
@@ -835,6 +846,8 @@ is_ip_status_format_valid() {
 
 # Cron validator
 is_cron_format_valid() {
+    [[ $1 =~ ^[0-9*/,-]+$ ]] || check_result "$E_INVALID" "Invalid $2"
+
     limit=59
     check_format=''
     if [ "$2" = 'hour' ]; then
@@ -947,6 +960,8 @@ is_format_valid() {
                 backup)         is_object_format_valid "$arg" 'backup' ;;
                 charset)        is_object_format_valid "$arg" "$arg_name" ;;
                 charsets)       is_common_format_valid "$arg" 'charsets' ;;
+                command)        [[ $arg != *$'\n'* && $arg != *$'\r'* ]] ||
+                                    check_result "$E_INVALID" 'Multiline cron command' ;;
                 comment)        is_object_format_valid "$arg" 'comment' ;;
                 database)       is_database_format_valid "$arg" 'database';;
                 day)            is_cron_format_valid "$arg" $arg_name ;;
