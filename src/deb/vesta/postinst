@@ -42,6 +42,15 @@ if [ ! -f "/usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions" ]; th
     bash /usr/local/vesta/upd/harden_php_fpm.sh
 fi
 
+# Reset admin sudo environment
+if [ ! -f "/usr/local/vesta/data/upgrades/sudoers-admin-env_reset" ]; then
+    echo "== Reset admin sudo environment"
+    cp -f /usr/local/vesta/install/debian/13/sudo/admin /etc/sudoers.d/admin
+    chmod 440 /etc/sudoers.d/admin
+    chown root:root /etc/sudoers.d/admin
+    touch /usr/local/vesta/data/upgrades/sudoers-admin-env_reset
+fi
+
 /usr/local/vesta/bin/v-ensure-poold-folders-not-empty
 
 if [ ! -d "/usr/local/vesta/data/upgrades" ]; then
