@@ -21,9 +21,17 @@ source $VESTA/conf/vesta.conf
 #                       Action                             #
 #----------------------------------------------------------#
 
+release=$(/usr/local/vesta/bin/v-get-debian-version)
 
 # Checking official latest version
-latest=$(wget -q -T 10 -t 1 http://c.myvestacp.com/latest.txt?check_latest_version -O -)
+
+if command -v curl &> /dev/null; then
+    latest=$(curl -fsSL --max-time 10 --retry 0 "http://c.myvestacp.com/latest.txt?check_latest_version&debian=$release")
+else
+    if command -v wget &> /dev/null; then
+        latest=$(wget -q -T 10 -t 1 "http://c.myvestacp.com/latest.txt?check_latest_version&debian=$release" -O -)
+    fi
+fi
 
 # Starting update loop
 for package in vesta vesta-nginx vesta-php; do
