@@ -48,7 +48,7 @@ time=$(echo "$time_n_date" |cut -f 1 -d \ )
 date=$(echo "$time_n_date" |cut -f 2 -d \ )
 
 # Concatenating cron string
-command=$(echo $command | sed -e "s/'/%quote%/g")
+command=${command//\'/%quote%}
 str="JOB='$job' MIN='$min' HOUR='$hour' DAY='$day' MONTH='$month' WDAY='$wday'"
 str="$str CMD='$command' SUSPENDED='no' TIME='$time' DATE='$date'"
 
@@ -56,7 +56,7 @@ str="$str CMD='$command' SUSPENDED='no' TIME='$time' DATE='$date'"
 sed -i "/JOB='$job' /d" $USER_DATA/cron.conf
 
 # Adding new
-echo "$str" >> $USER_DATA/cron.conf
+printf '%s\n' "$str" >> $USER_DATA/cron.conf
 
 # Sorting jobs by id
 sort_cron_jobs
