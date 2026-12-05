@@ -196,6 +196,10 @@ for ini in /etc/php/*/fpm/php.ini /etc/php/*/fpm/php-ioncube.ini /etc/php5/fpm/p
     fi
 done
 
+if [ ! -d "/usr/local/vesta/data/upgrades" ]; then
+    mkdir -p /usr/local/vesta/data/upgrades
+fi
+
 touch /usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions
 echo "== PHP-FPM sockets permissions hardened"
 exit 0
