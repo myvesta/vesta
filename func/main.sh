@@ -766,10 +766,10 @@ is_dbuser_format_valid() {
 
 # DNS record type validator
 is_dns_type_format_valid() {
-    known_dnstype='A,AAAA,NS,CNAME,MX,TXT,SRV,DNSKEY,KEY,IPSECKEY,PTR,SPF,TLSA,CAA'
-    if [ -z "$(echo $known_dnstype |grep -w $1)" ]; then
-        check_result $E_INVALID "invalid dns record type format :: $1"
-    fi
+    case "$1" in
+        A|AAAA|NS|CNAME|MX|TXT|SRV|DNSKEY|KEY|IPSECKEY|PTR|SPF|TLSA|CAA) ;;
+        *) check_result "$E_INVALID" "invalid dns record type" ;;
+    esac
 }
 
 # DNS record validator

@@ -46,12 +46,15 @@ send_ssh_cmd() {
         IDENTITY_FILE="/home/$USER/.ssh/id_rsa"
     fi
 
-    if [ "$USER" = 'root' ]; then
-        args="$VESTA/bin/$1 \"$2\" \"$3\" \"$4\" \"$5\""
-    else
-        args="sudo $VESTA/bin/$1 \"$2\" \"$3\" \"$4\" \"$5\""
-    fi
-    ssh -i $IDENTITY_FILE $USER@$HOST -p $PORT "$args" > /dev/null 2>&1
+    local command arg
+    command="$VESTA/bin/$1"
+    shift
+    if [ "$USER" != 'root' ]; then command="sudo $command"; fi
+    # SSH passes a command string to the remote shell. Quote every argument once.
+    for arg in "$@"; do
+        command+=" '${arg//\'/\'\\\'\'}'"
+    done
+    ssh -i "$IDENTITY_FILE" -p "$PORT" "$USER@$HOST" "$command" > /dev/null 2>&1
     if [ "$?" -ne '0' ]; then
         return 1
     else
@@ -133,8 +136,8 @@ remote_dns_health_check() {
 
 cluster_cmd() {
     case $TYPE in
-        ssh)    send_ssh_cmd $* ;;
-        api)    send_api_cmd $* ;;
+        ssh)    send_ssh_cmd "$@" ;;
+        api)    send_api_cmd "$@" ;;
     esac
 }
 
