@@ -29,7 +29,7 @@ else
     systemctl start vesta
 fi
 
-if [ $(systemctl is-enabled vesta) = "enabled" ]; then
+if systemctl is-enabled --quiet vesta 2>/dev/null; then
     myvesta_enabled=1
 else
     echo "=== myVesta service is not enabled, enabling it ==="
