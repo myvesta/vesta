@@ -1,4 +1,4 @@
-Version 0.9.9-0-23 - 0.9.9-0-24 [2026-12-02]
+Version 0.9.9-0-23 - 0.9.9-0-24 [2026-12-02 - 2026-12-06]
 ==================================================
 * Security fix for PHP-FPM sockets permissions (reported by: Tadas Ž. - https://github.com/ootada )
 * Security fix for FileManager Uploader (patched by Luka Paunović DCX Web Hosting)
