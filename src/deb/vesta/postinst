@@ -16,21 +16,21 @@ if [ ! -e "/usr/local/vesta/data/users/admin" ]; then
     echo "=== myVesta $version installed ==="
     echo "=== myVesta build date: $build_date"
     echo "$version" > /usr/local/vesta/version.txt
-    exit
+    exit 0
 fi
 
 chmod +x /usr/local/vesta/php/sbin/*
 systemctl status vesta > /dev/null 2>&1
 ret=$?
 if [ $ret -eq 0 ]; then
-    echo "=== myVesta service is running ==="
+    myvesta_running=1
 else
     echo "=== myVesta service is not running, starting it ==="
     systemctl start vesta
 fi
 
 if [ $(systemctl is-enabled vesta) = "enabled" ]; then
-    echo "=== myVesta service is enabled ==="
+    myvesta_enabled=1
 else
     echo "=== myVesta service is not enabled, enabling it ==="
     systemctl enable vesta
