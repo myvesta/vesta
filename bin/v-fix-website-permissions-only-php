@@ -86,29 +86,11 @@ fi
 
 # === PHP and .env permissions ===
 if [ "$php_chmod_allowed" -eq 1 ]; then
-    php_chmod="600"
+    php_chmod=$(get_php_chmod "$USER" "$domain")
 
-    if [ "$WEB_SYSTEM" = 'nginx' ]; then
-        php_chmod="644"
-    fi
-
-    if [ -f "/home/php_chmod" ]; then
-        php_chmod=$(cat /home/php_chmod)
-    fi
-    if [ -f "/home/$USER/php_chmod" ]; then
-        php_chmod=$(cat /home/$USER/php_chmod)
-    fi
-    if [ -f "/home/$USER/web/php_chmod" ]; then
-        php_chmod=$(cat /home/$USER/web/php_chmod)
-    fi
-    if [ -f "/home/$USER/web/$domain/php_chmod" ]; then
-        php_chmod=$(cat /home/$USER/web/$domain/php_chmod)
-    fi
-
-    # Setting chmod 600 for all .php and .env files
     echo "= Setting chmod $php_chmod for all .php and .env files"
     # Fixing permissions
-    find -type f \( -name "*.php" -o -name "*.env" \) ! -perm $php_chmod -exec chmod $php_chmod {} +
+    find -type f \( -name "*.php" -o -name "*.env" \) ! -perm "$php_chmod" -exec chmod "$php_chmod" -- {} +
     # Fixing ownership
     find -type f \( -name "*.php" -o -name "*.env" \) ! -user $USER -exec chown $USER:$USER {} +
 fi

@@ -1208,6 +1208,42 @@ no_symlink_chmod() {
     done
 }
 
+# Resolve PHP and .env mode overrides from least to most specific.
+get_php_chmod() {
+    local user_home="/home/$1"
+    local mode=600
+    local override candidate
+    local LC_ALL=C
+
+    if [ "$WEB_SYSTEM" = 'nginx' ]; then
+        mode=644
+    fi
+
+    for override in /home/php_chmod "$user_home/php_chmod" \
+        "$user_home/web/php_chmod" "$user_home/web/$2/php_chmod"; do
+        [[ ! -L $override && -f $override ]] || continue
+
+        candidate=$(
+            set -o pipefail
+            # GNU tar opens without following the final symlink and streams only file data.
+            TAR_OPTIONS= tar -c --no-recursion -f - -C "${override%/*}" -- php_chmod 2>/dev/null |
+                TAR_OPTIONS= tar -xO -f - -- php_chmod 2>/dev/null |
+                {
+                    # A NUL or six bytes makes the override invalid, even after a valid prefix.
+                    if IFS= read -r -d '' -n 6 candidate; then
+                        exit 1
+                    fi
+                    candidate=${candidate%$'\n'}
+                    [[ $candidate =~ ^[0-7]{3,4}$ ]] && printf '%s\n' "$candidate"
+                }
+        ) || continue
+
+        mode=$candidate
+    done
+
+    printf '%s\n' "$mode"
+}
+
 # $1 = subject
 # $2 = body
 send_email_to_admin() {
