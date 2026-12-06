@@ -2,6 +2,52 @@
 #                        WEB                               #
 #----------------------------------------------------------#
 
+# Check each component before using an account-controlled directory as root.
+check_web_directory() {
+    local directory=$1 component path=
+    local -a components
+    IFS=/ read -r -a components <<< "${directory#/}"
+
+    for component in "${components[@]}"; do
+        path+=/$component
+        if [ -L "$path" ]; then
+            printf 'Error: refusing symbolic link %s\n' "$path" >&2
+            return 1
+        fi
+    done
+}
+
+enter_web_directory() {
+    local directory=$1
+    check_web_directory "$directory" || return 1
+    cd -P -e -- "$directory" || return 1
+
+    # Check the physical working directory in case a component changed during cd.
+    if [ "$PWD" != "$directory" ]; then
+        printf 'Error: directory changed while entering %s\n' "$directory" >&2
+        return 1
+    fi
+}
+
+# Use a file descriptor for chmod, since a find result can be replaced before chmod runs.
+fix_web_modes() {
+    local mode=$1
+    shift
+    find -P . "$@" ! -perm "$mode" -execdir /usr/bin/perl -MFcntl=:DEFAULT,:mode -MErrno=ELOOP,ENOENT -e '
+        my $mode = oct(shift);
+        for my $path (@ARGV) {
+            my $entry;
+            unless (sysopen($entry, $path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)) {
+                next if $! == ELOOP || $! == ENOENT;
+                die "Cannot open $path: $!\n";
+            }
+            my $type = (stat($entry))[2] // die "Cannot stat $path: $!\n";
+            next unless S_ISREG($type) || S_ISDIR($type);
+            chmod($mode, $entry) or die "Cannot chmod $path: $!\n";
+        }
+    ' "$mode" {} +
+}
+
 # Web template check
 is_web_template_valid() {
     if [ ! -z "$WEB_SYSTEM" ]; then

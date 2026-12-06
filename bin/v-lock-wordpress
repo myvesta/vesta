@@ -18,27 +18,29 @@ source /etc/profile
 # Argument definition
 domain=$1
 
-user=$(/usr/local/vesta/bin/v-search-domain-owner $domain)
+user=$(/usr/local/vesta/bin/v-search-domain-owner "$domain")
 USER=$user
 
 # Includes
 source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
 
 if [ -z "$user" ]; then
     check_result $E_NOTEXIST "domain $domain doesn't exist"
 fi
 
-unlock_folder() {
-    chown -R $user:$user $1/
+unlock_folder() (
+    enter_web_directory "$1" || exit 1
+    chown -hRP -- "$user:$user" . || exit 1
 
-    # block .php execution inside folder
-    cat <<EOF >$1/.htaccess
+    # Exclusively create the rule file even if the account can write to this directory.
+    rm -f -- .htaccess || exit 1
+    umask 022
+    dd of=.htaccess conv=excl status=none <<'EOF'
 RewriteEngine on
 RewriteRule ^.*\.(?:php[1-6]?|pht|phtml?)$ - [NC,F]
 EOF
-
-    chown root:root $1/.htaccess
-}
+)
 
 #----------------------------------------------------------#
 #                    Verifications                         #
@@ -49,37 +51,32 @@ is_format_valid 'domain'
 is_object_valid 'user' 'USER' "$user"
 is_object_unsuspended 'user' 'USER' "$user"
 
-if [ ! -d "/home/$user" ]; then
-    echo "User doesn't exist";
-    exit 1;
-fi
+web_root="/home/$user/web/$domain/public_html"
+uploads="$web_root/wp-content/uploads"
+cache="$web_root/wp-content/cache"
 
-if [ ! -d "/home/$user/web/$domain/public_html" ]; then
-    echo "Domain doesn't exist";
-    exit 1;
-fi
+check_web_directory "$uploads" && check_web_directory "$cache" || exit 1
+enter_web_directory "$web_root" || exit 1
 
 #----------------------------------------------------------#
 #                       Action                             #
 #----------------------------------------------------------#
 
-cd /home/$user/web/$domain
-
 # lock files
-chown -R www-data:www-data public_html/
+chown -hRP -- www-data:www-data . || exit 1
 
 # set correct chmod just in case
-find public_html/ -type d -exec chmod 755 {} +
-find public_html/ -type f -exec chmod 644 {} +
+fix_web_modes 755 -type d || exit 1
+fix_web_modes 644 -type f || exit 1
 
 # unlock /wp-content/uploads/ for uploading
-if [ -d "/home/$user/web/$domain/public_html/wp-content/uploads" ]; then
-    unlock_folder "public_html/wp-content/uploads"
+if [ -d "$uploads" ]; then
+    unlock_folder "$uploads" || exit 1
 fi
 
 # unlock /wp-content/cache/ for caching
-if [ -d "/home/$user/web/$domain/public_html/wp-content/cache" ]; then
-    unlock_folder "public_html/wp-content/cache"
+if [ -d "$cache" ]; then
+    unlock_folder "$cache" || exit 1
 fi
 
 #----------------------------------------------------------#

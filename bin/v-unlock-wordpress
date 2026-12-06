@@ -18,11 +18,12 @@ source /etc/profile
 # Argument definition
 domain=$1
 
-user=$(/usr/local/vesta/bin/v-search-domain-owner $domain)
+user=$(/usr/local/vesta/bin/v-search-domain-owner "$domain")
 USER=$user
 
 # Includes
 source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
 
 if [ -z "$user" ]; then
     check_result $E_NOTEXIST "domain $domain doesn't exist"
@@ -37,28 +38,25 @@ is_format_valid 'domain'
 is_object_valid 'user' 'USER' "$user"
 is_object_unsuspended 'user' 'USER' "$user"
 
-if [ ! -d "/home/$user" ]; then
-    echo "User doesn't exist";
-    exit 1;
-fi
+web_root="/home/$user/web/$domain/public_html"
+uploads="$web_root/wp-content/uploads"
 
-if [ ! -d "/home/$user/web/$domain/public_html" ]; then
-    echo "Domain doesn't exist";
-    exit 1;
-fi
+check_web_directory "$uploads" || exit 1
+enter_web_directory "$web_root" || exit 1
 
 #----------------------------------------------------------#
 #                       Action                             #
 #----------------------------------------------------------#
 
-cd /home/$user/web/$domain
+chown -hRP -- "$user:$user" . || exit 1
 
-# lock files
-chown -R $user:$user public_html/
+if [ -d "$uploads" ]; then
+    (
+        enter_web_directory "$uploads" && rm -f -- .htaccess
+    ) || exit 1
+fi
 
-rm public_html/wp-content/uploads/.htaccess
-
-/usr/local/vesta/bin/v-fix-website-permissions $domain
+/usr/local/vesta/bin/v-fix-website-permissions "$domain" || exit 1
 
 #----------------------------------------------------------#
 #                       Vesta                              #
