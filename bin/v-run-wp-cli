@@ -147,7 +147,27 @@ if [ -f "/usr/local/bin/wp-cli/COLUMNS" ]; then
 fi
 
 if [ -z "$SHOW_ERRORS" ]; then
-    sudo -u "$user" tee -- "/home/$user/web/$domain/wp-cli-error.log" <"$errlog" >/dev/null
+    # Stage the log in a private directory on the same filesystem for an atomic rename.
+    (
+        domain_dir="/home/$user/web/$domain"
+        enter_web_directory "$domain_dir" || exit 1
+        exec {domain_fd}<. || exit 1
+
+        umask 077
+        log_dir=$(mktemp -d -- .wp-cli-error.log.XXXXXXXXXX) || exit 1
+        trap 'rmdir -- "$log_dir"' EXIT
+
+        (
+            enter_web_directory "$domain_dir/$log_dir" || exit 1
+            [[ $(stat -c '%u:%a' -- .) =~ ^0:2?700$ ]] || exit 1
+            trap 'rm -f -- "$log_dir"' EXIT
+
+            dd of="$log_dir" conv=excl status=none || exit 1
+            chown -h -- "$user:" "$log_dir" || exit 1
+            # Use the pinned domain directory even if the staging directory has moved.
+            mv -fT -- "$log_dir" "/proc/self/fd/$domain_fd/wp-cli-error.log"
+        )
+    ) <"$errlog" 2>/dev/null
     if grep -q 'PHP Fatal error' "$errlog" || [ "$return_code" -ne 0 ]; then
         cat -- "$errlog" >&2
     fi
