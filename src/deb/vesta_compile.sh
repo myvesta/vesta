@@ -536,6 +536,7 @@ if [ "$CWEB_B" = true ]; then
 
   mkdir $PATH_OF_C_WEB_FOLDER_ROOT/tools
   cp -rf /root/vesta/src/deb/for-download/tools/* $PATH_OF_C_WEB_FOLDER_ROOT/tools
+  cp /root/vesta/upd/harden_php_fpm.sh "$PATH_OF_C_WEB_FOLDER_ROOT/tools/"
 
   echo "=== All done for c subdomain ==="
 fi

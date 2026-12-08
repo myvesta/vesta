@@ -1,0 +1,43 @@
+#!/usr/bin/python3 -I
+"""Store one completed multipart upload from stdin under the panel user's home."""
+import fcntl
+import os
+import pwd
+import shutil
+import stat
+import sys
+
+
+def store(user, directory, name):
+    account = pwd.getpwnam(user)
+    home = account.pw_dir.rstrip('/')
+    if (account.pw_uid == 0 or not os.path.isabs(home) or '/' in user or
+            not os.path.isdir('/usr/local/vesta/data/users/' + user)):
+        raise ValueError('Invalid account')
+    if not name or name in ('.', '..') or '/' in name or '\\' in name:
+        raise ValueError('Invalid filename')
+    directory = directory or home
+    if directory != home and not directory.startswith(home + '/'):
+        raise ValueError('Invalid directory')
+
+    os.initgroups(user, account.pw_gid)
+    os.chroot(home)
+    os.chdir('/')
+    os.setgid(account.pw_gid)
+    os.setuid(account.pw_uid)
+    os.chdir('/' + directory[len(home):].lstrip('/'))
+    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o666)
+    with os.fdopen(fd, 'wb') as target:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError('Expected regular file')
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        shutil.copyfileobj(sys.stdin.buffer, target)
+        target.truncate()
+        return target.tell()
+
+
+if __name__ == '__main__':
+    try:
+        print(store(*sys.argv[1:]))
+    except (OSError, KeyError, ValueError, TypeError) as exc:
+        sys.exit(str(exc))

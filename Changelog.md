@@ -1,3 +1,12 @@
+Version 0.9.9-0-23 - 0.9.9-0-24 [2026-12-02 - 2026-12-06]
+==================================================
+* Security fix for PHP-FPM sockets permissions (reported by: Tadas Ž. - https://github.com/ootada )
+* Security fix for FileManager Uploader (patched by Luka Paunović DCX Web Hosting)
+* Security fix for DNS TXT record (reported by kta1kri https://github.com/kta1kri - patched by Luka Paunović DCX Web Hosting)
+* Security fix for CronJob entry (patched by Luka Paunović DCX Web Hosting)
+* Security fix for v-fix-website-permissions: php_chmod override file is spliced unquoted into a root find -exec (reported by: ozgun kultekin, wakefield)
+* Security fix for: Lock WordPress chowns through a symlink in the user's web root (reported by: ozgun kultekin, wakefield)
+
 Version 0.9.9-0-22 [2026-11-06]
 ==================================================
 * Fix installer temporary error with 'vesta' service

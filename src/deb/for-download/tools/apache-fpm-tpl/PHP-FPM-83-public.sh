@@ -9,9 +9,9 @@ docroot="$5"
 pool_conf="[$2]
 
 listen = /run/php/php8.3-fpm-$2.sock
-listen.owner = $1
-listen.group = $1
-listen.mode = 0666
+listen.owner = www-data
+listen.group = www-data
+listen.mode = 0600
 
 user = $1
 group = $1

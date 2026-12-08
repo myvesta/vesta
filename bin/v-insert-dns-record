@@ -17,6 +17,7 @@ restart=$4
 
 # Includes
 source $VESTA/func/main.sh
+source $VESTA/func/domain.sh
 source $VESTA/conf/vesta.conf
 
 
@@ -37,7 +38,9 @@ is_object_valid 'dns' 'DOMAIN' "$domain"
 #----------------------------------------------------------#
 
 # Insert values
-echo "$data" >> $USER_DATA/dns/$domain.conf
+[[ $data != *$'\n'* ]] && record=$(restore_dns_records <<< "$data") ||
+    check_result "$E_PARSING" "Invalid DNS record"
+printf '%s\n' "$record" >> "$USER_DATA/dns/$domain.conf" || check_result "$E_DISK" "Cannot append record"
 
 
 #----------------------------------------------------------#

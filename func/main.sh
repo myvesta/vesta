@@ -553,6 +553,17 @@ sort_cron_jobs() {
     mv -f $USER_DATA/cron.tmp $USER_DATA/cron.conf
 }
 
+# Match the legacy on-disk format without running it as shell input.
+read_cron_record() {
+    local schedule="([0-9*/,-]+)" pattern
+    pattern="^JOB='([0-9]+)' MIN='$schedule' HOUR='$schedule' DAY='$schedule' MONTH='$schedule' WDAY='$schedule'"
+    pattern+=" CMD='([^']*)' SUSPENDED='(yes|no)' TIME='[0-9:]+' DATE='[0-9-]+'$"
+    [[ $1 != *$'\r'* && $1 != *$'\n'* && $1 =~ $pattern ]] || return 1
+    MIN=${BASH_REMATCH[2]} HOUR=${BASH_REMATCH[3]} DAY=${BASH_REMATCH[4]}
+    MONTH=${BASH_REMATCH[5]} WDAY=${BASH_REMATCH[6]}
+    CMD=${BASH_REMATCH[7]} SUSPENDED=${BASH_REMATCH[8]}
+}
+
 # Sync cronjobs with system cron
 sync_cron_jobs() {
     source $USER_DATA/user.conf
@@ -566,8 +577,8 @@ sync_cron_jobs() {
         echo "MAILTO=$CONTACT" > $crontab
         echo 'CONTENT_TYPE="text/plain; charset=utf-8"' >> $crontab
     fi
-    while read line; do
-        eval $line
+    while IFS= read -r line || [[ -n $line ]]; do
+        read_cron_record "$line" || check_result "$E_PARSING" "Invalid cron record"
         if [ "$SUSPENDED" = 'no' ]; then
             echo "$MIN $HOUR $DAY $MONTH $WDAY $CMD" |\
                 sed -e "s/%quote%/'/g" -e "s/%dots%/:/g" \
@@ -755,10 +766,10 @@ is_dbuser_format_valid() {
 
 # DNS record type validator
 is_dns_type_format_valid() {
-    known_dnstype='A,AAAA,NS,CNAME,MX,TXT,SRV,DNSKEY,KEY,IPSECKEY,PTR,SPF,TLSA,CAA'
-    if [ -z "$(echo $known_dnstype |grep -w $1)" ]; then
-        check_result $E_INVALID "invalid dns record type format :: $1"
-    fi
+    case "$1" in
+        A|AAAA|NS|CNAME|MX|TXT|SRV|DNSKEY|KEY|IPSECKEY|PTR|SPF|TLSA|CAA) ;;
+        *) check_result "$E_INVALID" "invalid dns record type" ;;
+    esac
 }
 
 # DNS record validator
@@ -835,6 +846,8 @@ is_ip_status_format_valid() {
 
 # Cron validator
 is_cron_format_valid() {
+    [[ $1 =~ ^[0-9*/,-]+$ ]] || check_result "$E_INVALID" "Invalid $2"
+
     limit=59
     check_format=''
     if [ "$2" = 'hour' ]; then
@@ -947,6 +960,8 @@ is_format_valid() {
                 backup)         is_object_format_valid "$arg" 'backup' ;;
                 charset)        is_object_format_valid "$arg" "$arg_name" ;;
                 charsets)       is_common_format_valid "$arg" 'charsets' ;;
+                command)        [[ $arg != *$'\n'* && $arg != *$'\r'* ]] ||
+                                    check_result "$E_INVALID" 'Multiline cron command' ;;
                 comment)        is_object_format_valid "$arg" 'comment' ;;
                 database)       is_database_format_valid "$arg" 'database';;
                 day)            is_cron_format_valid "$arg" $arg_name ;;
@@ -1191,6 +1206,42 @@ no_symlink_chmod() {
 
         chmod "${filemode}" "${i}"
     done
+}
+
+# Resolve PHP and .env mode overrides from least to most specific.
+get_php_chmod() {
+    local user_home="/home/$1"
+    local mode=600
+    local override candidate
+    local LC_ALL=C
+
+    if [ "$WEB_SYSTEM" = 'nginx' ]; then
+        mode=644
+    fi
+
+    for override in /home/php_chmod "$user_home/php_chmod" \
+        "$user_home/web/php_chmod" "$user_home/web/$2/php_chmod"; do
+        [[ ! -L $override && -f $override ]] || continue
+
+        candidate=$(
+            set -o pipefail
+            # GNU tar opens without following the final symlink and streams only file data.
+            TAR_OPTIONS= tar -c --no-recursion -f - -C "${override%/*}" -- php_chmod 2>/dev/null |
+                TAR_OPTIONS= tar -xO -f - -- php_chmod 2>/dev/null |
+                {
+                    # A NUL or six bytes makes the override invalid, even after a valid prefix.
+                    if IFS= read -r -d '' -n 6 candidate; then
+                        exit 1
+                    fi
+                    candidate=${candidate%$'\n'}
+                    [[ $candidate =~ ^[0-7]{3,4}$ ]] && printf '%s\n' "$candidate"
+                }
+        ) || continue
+
+        mode=$candidate
+    done
+
+    printf '%s\n' "$mode"
 }
 
 # $1 = subject

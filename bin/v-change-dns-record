@@ -23,6 +23,10 @@ source $VESTA/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/conf/vesta.conf
 
+# Check the raw argument before idn or shell substitution can discard a newline.
+[[ $4 != *$'\n'* && $4 != *$'\r'* ]] || check_result "$E_INVALID" 'Multiline DNS value'
+[[ -z $priority || $priority =~ ^[0-9]+$ ]] || check_result "$E_INVALID" 'Invalid DNS priority'
+
 # Additional argument formatting
 format_domain
 format_domain_idn
@@ -78,8 +82,10 @@ date=$(echo "$time_n_date" |cut -f 2 -d \ )
 
 # Adding record
 dns_rec="ID='$id' RECORD='$RECORD' TYPE='$TYPE' PRIORITY='$priority'"
+# The existing zone writer and panel list decode this quote marker.
+dvalue=${dvalue//\'/%quote%}
 dns_rec="$dns_rec VALUE='$dvalue' SUSPENDED='no' TIME='$time' DATE='$date'"
-echo "$dns_rec" >> $USER_DATA/dns/$domain.conf
+printf '%s\n' "$dns_rec" >> $USER_DATA/dns/$domain.conf
 
 # Sorting records
 sort_dns_records

@@ -22,12 +22,13 @@ domain=$1
 if [ $# -eq 2 ]; then
     user=$2
 else
-    user=$(/usr/local/vesta/bin/v-search-domain-owner $domain)
+    user=$(/usr/local/vesta/bin/v-search-domain-owner "$domain")
 fi
 USER=$user
 
 # Includes
 source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
 source /usr/local/vesta/conf/vesta.conf
 
 if [ -z "$user" ]; then
@@ -42,33 +43,13 @@ check_args '1' "$#" 'DOMAIN'
 is_format_valid 'domain'
 is_object_valid 'user' 'USER' "$user"
 
-if [ ! -d "/home/$user" ]; then
-    echo "Error: Folder /home/$user doesn't exist";
-    exit 1;
-fi
-
-if [ ! -d "/home/$user/web/$domain/public_html" ]; then
-    echo "Error: Folder /home/$user/web/$domain/public_html doesn't exist";
-    exit 1;
-fi
+domain_dir="/home/$user/web/$domain"
+web_root="$domain_dir/public_html"
+enter_web_directory "$domain_dir" || exit 1
 
 #----------------------------------------------------------#
 #                       Action                             #
 #----------------------------------------------------------#
-
-# Going to domain directory
-cd /home/$USER/web/$domain
-
-# Ownership check
-if [ -z "$SKIP_OWNERSHIP_CHECK" ] && [ -f "public_html/index.php" ]; then
-    owner=$(stat -c '%U' "public_html/index.php")
-    if [ "$owner" = "root" ] || [ "$owner" = "www-data" ]; then
-        echo "Skipping permission fix for $domain, because v-lock-wordpress is used (index.php is owned by $owner)"
-        exit 1
-    fi
-fi
-
-echo "Updating permissions and ownership for /home/$USER/web/$domain/"
 
 php_chmod_allowed=1
 if [ -f "/home/php_chmod_disabled" ]; then
@@ -85,53 +66,38 @@ if [ -f "/home/$USER/web/$domain/php_chmod_disabled" ]; then
 fi
 
 # === General files and directories permissions ===
-if [ "$php_chmod_allowed" -eq 1 ]; then
-    # New way of fixing permissions
-    # Fixing permissions
-    find public_html/ -type d ! -perm 755 -exec chmod 755 {} +
-    find public_html/ -type f ! \( -name "*.php" -o -name "*.env" \) ! -perm 644 -exec chmod 644 {} +
+(
+    enter_web_directory "$web_root" || exit 1
 
-    # Fixing ownership
-    find public_html/ -type d ! -user $USER -exec chown $USER:$USER {} +
-    find public_html/ -type f ! \( -name "*.php" -o -name "*.env" \) ! -user $USER -exec chown $USER:$USER {} +
-else
-    # Old way of fixing permissions
-    # Fixing permissions
-    find public_html/ -type d ! -perm 755 -exec chmod 755 {} +
-    find public_html/ -type f ! -perm 644 -exec chmod 644 {} +
+    if [ -z "$SKIP_OWNERSHIP_CHECK" ] && [ -f index.php ]; then
+        owner=$(stat -c '%U' -- index.php) || exit 1
+        if [ "$owner" = "root" ] || [ "$owner" = "www-data" ]; then
+            echo "Skipping permission fix for $domain, because v-lock-wordpress is used (index.php is owned by $owner)"
+            exit 1
+        fi
+    fi
 
-    # Fixing ownership
-    find public_html/ -type d ! -user $USER -exec chown $USER:$USER {} +
-    find public_html/ -type f ! -user $USER -exec chown $USER:$USER {} +
-fi
+    echo "Updating permissions and ownership for $domain_dir/"
+
+    regular_files=(-type f)
+    if [ "$php_chmod_allowed" -eq 1 ]; then
+        regular_files+=('!' '(' -name '*.php' -o -name '*.env' ')')
+    fi
+
+    fix_web_modes 755 -type d || exit 1
+    fix_web_modes 644 "${regular_files[@]}" || exit 1
+    find -P . \( -type d -o "${regular_files[@]}" \) ! -user "$user" \
+        -execdir chown -h -- "$user:$user" {} +
+) || exit 1
 
 # === PHP and .env permissions ===
 if [ "$php_chmod_allowed" -eq 1 ]; then
-    php_chmod="600"
+    php_chmod=$(get_php_chmod "$USER" "$domain")
 
-    if [ "$WEB_SYSTEM" = 'nginx' ]; then
-        php_chmod="644"
-    fi
-
-    if [ -f "/home/php_chmod" ]; then
-        php_chmod=$(cat /home/php_chmod)
-    fi
-    if [ -f "/home/$USER/php_chmod" ]; then
-        php_chmod=$(cat /home/$USER/php_chmod)
-    fi
-    if [ -f "/home/$USER/web/php_chmod" ]; then
-        php_chmod=$(cat /home/$USER/web/php_chmod)
-    fi
-    if [ -f "/home/$USER/web/$domain/php_chmod" ]; then
-        php_chmod=$(cat /home/$USER/web/$domain/php_chmod)
-    fi
-
-    # Setting chmod 600 for all .php and .env files
     echo "= Setting chmod $php_chmod for all .php and .env files"
-    # Fixing permissions
-    find -type f \( -name "*.php" -o -name "*.env" \) ! -perm $php_chmod -exec chmod $php_chmod {} +
-    # Fixing ownership
-    find -type f \( -name "*.php" -o -name "*.env" \) ! -user $USER -exec chown $USER:$USER {} +
+    fix_web_modes "$php_chmod" -type f \( -name '*.php' -o -name '*.env' \) || exit 1
+    find -P . -type f \( -name '*.php' -o -name '*.env' \) ! -user "$user" \
+        -execdir chown -h -- "$user:$user" {} + || exit 1
 fi
 
 # === Symlinks ownership ===
@@ -150,7 +116,7 @@ if [ -f "/home/$USER/web/$domain/symlink_chown_disabled" ]; then
 fi
 
 if [ "$symlink_chown_allowed" -eq 1 ]; then
-    find -type l ! -user $USER -exec chown -h $USER:$USER {} +
+    find -P . -type l ! -user "$user" -execdir chown -h -- "$user:$user" {} + || exit 1
 fi
 
 #----------------------------------------------------------#

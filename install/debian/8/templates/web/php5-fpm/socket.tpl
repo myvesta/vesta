@@ -1,12 +1,12 @@
 [%backend%]
 listen = /var/run/php/%backend%.sock
+listen.owner = www-data
+listen.group = www-data
+listen.mode = 0600
 listen.allowed_clients = 127.0.0.1
 
 user = %user%
 group = %user%
-
-listen.owner = %user%
-listen.group = www-data
 
 pm = ondemand
 pm.max_children = 4

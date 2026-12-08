@@ -32,6 +32,11 @@ source $VESTA/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/conf/vesta.conf
 
+[[ $record =~ ^[[:alnum:]_@*.-]+$ ]] || check_result "$E_INVALID" 'Invalid DNS owner'
+# Check the raw argument before idn or shell substitution can discard a newline.
+[[ $5 != *$'\n'* && $5 != *$'\r'* ]] || check_result "$E_INVALID" 'Multiline DNS value'
+[[ -z $priority || $priority =~ ^[0-9]+$ ]] || check_result "$E_INVALID" 'Invalid DNS priority'
+
 # Null priority for none MX/SRV records
 if [ "$rtype" != 'MX' ] && [ "$rtype" != 'SRV' ]; then
     priority=''
@@ -90,8 +95,10 @@ date=$(echo "$time_n_date" |cut -f 2 -d \ )
 # Adding record
 zone="$USER_DATA/dns/$domain.conf"
 dns_rec="ID='$id' RECORD='$record' TYPE='$rtype' PRIORITY='$priority'"
+# The existing zone writer and panel list decode this quote marker.
+dvalue=${dvalue//\'/%quote%}
 dns_rec="$dns_rec VALUE='$dvalue' SUSPENDED='no' TIME='$time' DATE='$date'"
-echo "$dns_rec" >> $zone
+printf '%s\n' "$dns_rec" >> $zone
 chmod 660 $zone
 
 # Sorting records

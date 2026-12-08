@@ -2146,6 +2146,9 @@ if [ "$release" -eq 13 ]; then
   service php8.4-fpm restart
 fi
 
+bash "$VESTA/upd/harden_php_fpm.sh"
+check_result $? "could not harden PHP-FPM"
+
 # echo "=== Patching rcube_vcard.php"
 # wget -nv https://c.myvestacp.com/tools/patches/rcube_vcard.patch -O /root/rcube_vcard.patch
 # patch /usr/share/roundcube/program/lib/Roundcube/rcube_vcard.php < /root/rcube_vcard.patch
@@ -2229,6 +2232,8 @@ touch /usr/local/vesta/data/upgrades/fix-website-permissions-for-all-websites-on
 touch /usr/local/vesta/data/upgrades/fixssl.conf
 touch /usr/local/vesta/data/upgrades/fixssl.conf2
 touch /usr/local/vesta/data/upgrades/detect-services-state-change
+# touch /usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions
+touch /usr/local/vesta/data/upgrades/sudoers-admin-env_reset
 
 # Secret URL
 secretquery=''
@@ -2291,6 +2296,8 @@ EOF
   systemctl enable vesta.service
   systemctl start vesta.service
 fi
+
+bash /usr/local/vesta/upd/harden_php_fpm.sh
 
 #----------------------------------------------------------#
 #                  myVesta Access Info                     #

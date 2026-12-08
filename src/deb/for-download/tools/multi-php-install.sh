@@ -25,6 +25,17 @@ if [ "$check_grep" -eq 1 ]; then
     exit 1
 fi
 
+fpm_patch=/usr/local/vesta/upd/harden_php_fpm.sh
+if [ ! -f "$fpm_patch" ]; then
+    # This installer is also downloaded independently on older panel versions.
+    download=$(mktemp "${fpm_patch}.XXXXXX") || exit 1
+    if ! wget -nv https://c.myvestacp.com/tools/harden_php_fpm.sh -O "$download"; then
+        rm -f -- "$download"
+        exit 1
+    fi
+    mv -f -- "$download" "$fpm_patch" || exit 1
+fi
+
 inst_repo=0
 debian_version=$(cat /etc/debian_version | tr "." "\n" | head -n1)
 memory=$(grep 'MemTotal' /proc/meminfo |tr ' ' '\n' |grep [0-9])
@@ -494,8 +505,14 @@ fi
 # Fixing php.ini files to have the correct disable_functions line
 /usr/local/vesta/bin/v-fix-php-ini-disable-functions
 
-echo "=== Running once again: apt update && apt upgrade -y"
-/usr/local/vesta/bin/v-commander 'u' 'g'
+# Harden PHP-FPM sockets permissions
+if [ -f "/usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions" ]; then
+    rm -f /usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions
+fi
+bash "$fpm_patch" || exit 1
 
-echo "==Everything done."
+# echo "=== Running once again: apt update && apt upgrade -y"
+# /usr/local/vesta/bin/v-commander 'u' 'g'
+
+echo "== Everything done."
 echo ""

@@ -2,6 +2,52 @@
 #                        WEB                               #
 #----------------------------------------------------------#
 
+# Check each component before using an account-controlled directory as root.
+check_web_directory() {
+    local directory=$1 component path=
+    local -a components
+    IFS=/ read -r -a components <<< "${directory#/}"
+
+    for component in "${components[@]}"; do
+        path+=/$component
+        if [ -L "$path" ]; then
+            printf 'Error: refusing symbolic link %s\n' "$path" >&2
+            return 1
+        fi
+    done
+}
+
+enter_web_directory() {
+    local directory=$1
+    check_web_directory "$directory" || return 1
+    cd -P -e -- "$directory" || return 1
+
+    # Check the physical working directory in case a component changed during cd.
+    if [ "$PWD" != "$directory" ]; then
+        printf 'Error: directory changed while entering %s\n' "$directory" >&2
+        return 1
+    fi
+}
+
+# Use a file descriptor for chmod, since a find result can be replaced before chmod runs.
+fix_web_modes() {
+    local mode=$1
+    shift
+    find -P . "$@" ! -perm "$mode" -execdir /usr/bin/perl -MFcntl=:DEFAULT,:mode -MErrno=ELOOP,ENOENT -e '
+        my $mode = oct(shift);
+        for my $path (@ARGV) {
+            my $entry;
+            unless (sysopen($entry, $path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)) {
+                next if $! == ELOOP || $! == ENOENT;
+                die "Cannot open $path: $!\n";
+            }
+            my $type = (stat($entry))[2] // die "Cannot stat $path: $!\n";
+            next unless S_ISREG($type) || S_ISDIR($type);
+            chmod($mode, $entry) or die "Cannot chmod $path: $!\n";
+        }
+    ' "$mode" {} +
+}
+
 # Web template check
 is_web_template_valid() {
     if [ ! -z "$WEB_SYSTEM" ]; then
@@ -454,6 +500,83 @@ is_dns_domain_new() {
     fi
 }
 
+# Only these fields belong to dns.conf. Older replicas wrote SERIAL unquoted.
+dns_domain_field() {
+    case "$1" in DOMAIN|IP|TPL|TTL|EXP|SOA|SERIAL|SRC|RECORDS|SUSPENDED|TIME|DATE) return 0 ;; *) return 1 ;; esac
+}
+
+parse_dns_domain() {
+    local rest=$1 key value seen=' ' pair="^([A-Z]+)='([^']*)'( +|$)" serial='^SERIAL=([0-9]+)( +|$)'
+    DOMAIN= IP= TPL= TTL= EXP= SOA= SERIAL= SRC= RECORDS= SUSPENDED= TIME= DATE=
+    while [[ -n $rest ]]; do
+        if [[ $rest =~ $pair ]]; then
+            key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+        elif [[ $rest =~ $serial ]]; then
+            key=SERIAL value=${BASH_REMATCH[1]}
+        else
+            return 1
+        fi
+        rest=${rest:${#BASH_REMATCH[0]}}
+        dns_domain_field "$key" && [[ $seen != *" $key "* ]] || return 1
+        seen+="$key "
+        [[ $value != *[![:alnum:]_.:@-]* ]] || return 1
+        printf -v "$key" '%s' "$value"
+    done
+    [[ -n $DOMAIN && $DOMAIN != .* && -n $SOA && $TTL =~ ^[0-9]+$ &&
+       ( -z $SERIAL || $SERIAL =~ ^[0-9]+$ ) && ( -z $RECORDS || $RECORDS =~ ^[0-9]+$ ) &&
+       ( $SUSPENDED == yes || $SUSPENDED == no ) ]]
+}
+
+parse_dns_record() {
+    local rest=$1 key value seen=' ' prefix="^([A-Z]+)='" boundary="^ +[A-Z]+='"
+    ID= RECORD= TYPE= PRIORITY= VALUE= SUSPENDED= TIME= DATE= DNS_RECORD_TTL=
+    [[ $rest != *[[:cntrl:]]* ]] || return 1
+    while [[ -n $rest ]]; do
+        [[ $rest =~ $prefix ]] || return 1
+        key=${BASH_REMATCH[1]} value=''
+        rest=${rest:${#BASH_REMATCH[0]}}
+        while :; do
+            [[ $rest == *\'* ]] || return 1
+            value+=${rest%%\'*}
+            rest=${rest#*\'}
+            if [[ -z $rest ]]; then break; fi
+            if [[ $rest =~ $boundary ]]; then
+                rest=${rest#"${rest%%[! ]*}"}
+                break
+            fi
+            # Older writers allowed a literal apostrophe inside VALUE.
+            [[ $key == VALUE ]] || return 1
+            value+="'"
+        done
+        [[ $seen != *" $key "* ]] || return 1
+        seen+="$key "
+        case $key in
+            ID|RECORD|TYPE|PRIORITY|VALUE|SUSPENDED|TIME|DATE) printf -v "$key" '%s' "$value" ;;
+            TTL) DNS_RECORD_TTL=$value ;;
+            *) return 1 ;;
+        esac
+    done
+    for key in ID RECORD TYPE PRIORITY VALUE SUSPENDED TIME DATE; do
+        [[ $seen == *" $key "* ]] || return 1
+    done
+    [[ $ID =~ ^[0-9]+$ && $PRIORITY =~ ^[0-9]*$ && ( $SUSPENDED == yes || $SUSPENDED == no ) &&
+       ( $seen != *' TTL '* || $DNS_RECORD_TTL =~ ^[0-9]+$ ) ]] || return 1
+    [[ $RECORD =~ ^[[:alnum:]_@*.-]+$ && $TYPE =~ ^(A|AAAA|NS|CNAME|MX|TXT|SRV|DNSKEY|KEY|IPSECKEY|PTR|SPF|TLSA|CAA)$ &&
+       $TIME =~ ^[0-9:]+$ && $DATE =~ ^[0-9-]+$ ]]
+}
+
+# Write only validated fields. Encode literal apostrophes as panel writers do.
+restore_dns_records() {
+    local line ID RECORD TYPE PRIORITY VALUE SUSPENDED TIME DATE DNS_RECORD_TTL
+    while IFS= read -r line || [[ -n $line ]]; do
+        parse_dns_record "$line" || return 1
+        printf "ID='%s' RECORD='%s' TYPE='%s' PRIORITY='%s' VALUE='%s' " \
+            "$ID" "$RECORD" "$TYPE" "$PRIORITY" "${VALUE//\'/%quote%}" || return 1
+        if [[ -n $DNS_RECORD_TTL ]]; then printf "TTL='%s' " "$DNS_RECORD_TTL" || return 1; fi
+        printf "SUSPENDED='%s' TIME='%s' DATE='%s'\n" "$SUSPENDED" "$TIME" "$DATE" || return 1
+    done
+}
+
 # Update domain zone
 update_domain_zone() {
     domain_param=$(grep "DOMAIN='$domain'" $USER_DATA/dns.conf)
@@ -476,12 +599,10 @@ update_domain_zone() {
                                             1209600
                                             180 )
 " > $zn_conf
-    fields='$RECORD\t$TTL\tIN\t$TYPE\t$PRIORITY\t$VALUE'
-    while read line ; do
-        IFS=$'\n'
-        for key in $(echo $line|sed "s/' /'\n/g"); do
-            eval ${key%%=*}="${key#*=}"
-        done
+    local domain_ttl=$TTL DNS_RECORD_TTL
+    while IFS= read -r line || [[ -n $line ]]; do
+        parse_dns_record "$line" || check_result "$E_PARSING" "Invalid DNS record"
+        TTL=${DNS_RECORD_TTL:-$domain_ttl}
 
         RECORD=$(idn --quiet -a -t "$RECORD")
         if [ "$TYPE" = 'CNAME' ] || [ "$TYPE" = 'MX' ]; then
@@ -507,7 +628,7 @@ update_domain_zone() {
         fi
 
         if [ "$SUSPENDED" != 'yes' ]; then
-            eval echo -e "\"$fields\""|sed "s/%quote%/'/g" >> $zn_conf
+            printf '%s\t%s\tIN\t%s\t%s\t%s\n' "$RECORD" "$TTL" "$TYPE" "$PRIORITY" "${VALUE//%quote%/\'}" >> "$zn_conf"
         fi
     done < $USER_DATA/dns/$domain.conf
 }

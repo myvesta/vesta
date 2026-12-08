@@ -21,7 +21,7 @@ SILENT_MODE=1
 domain=$1
 wp_command=${@:2} 
 
-user=$(/usr/local/vesta/bin/v-search-domain-owner $domain)
+user=$(/usr/local/vesta/bin/v-search-domain-owner "$domain")
 USER=$user
 
 # Includes
@@ -99,8 +99,7 @@ if [ -z "$wpcli" ]; then
     exit 1;
 fi
 
-mkdir -p /home/$user/.wp-cli
-chown $user:$user /home/$user/.wp-cli
+sudo -u "$user" mkdir -p -- "/home/$user/.wp-cli" || exit 1
 
 if [ -z "$PHP" ]; then
     phpver=$(/usr/local/vesta/bin/v-get-php-version-of-domain "$domain")
@@ -118,7 +117,7 @@ if [ ! -z "$SUBFOLDER" ]; then
     folder="$folder/$SUBFOLDER"
 fi
 
-cd $folder
+cd -- "$folder" || exit 1
 
 if [ -z "$OPEN_BASEDIR" ]; then
     OPEN_BASEDIR="/home/$user/web/$domain:/home/$user/.wp-cli:/home/$user/tmp:/usr/local/bin:/tmp"
@@ -128,11 +127,18 @@ if [ -z "$DISABLE_FUNCTIONS" ]; then
     DISABLE_FUNCTIONS="pcntl_alarm,pcntl_fork,pcntl_waitpid,pcntl_wait,pcntl_wifexited,pcntl_wifstopped,pcntl_wifsignaled,pcntl_wifcontinued,pcntl_wexitstatus,pcntl_wtermsig,pcntl_wstopsig,pcntl_signal,pcntl_signal_get_handler,pcntl_signal_dispatch,pcntl_get_last_error,pcntl_strerror,pcntl_sigprocmask,pcntl_sigwaitinfo,pcntl_sigtimedwait,pcntl_exec,pcntl_getpriority,pcntl_setpriority,pcntl_async_signals,pcntl_unshare,exec,system,passthru,shell_exec,proc_open,popen"
 fi
 
+errlog=
 if [ -z "$SHOW_ERRORS" ]; then
-    sudo -u $USER $WP_CLI_PACKAGES_DIR /usr/bin/php$phpver -d disable_functions=$DISABLE_FUNCTIONS -d open_basedir=$OPEN_BASEDIR $wpcli --path=$folder/ $wp_command 2>/home/$user/web/$domain/wp-cli-error.log
-else
-    sudo -u $USER $WP_CLI_PACKAGES_DIR /usr/bin/php$phpver -d disable_functions=$DISABLE_FUNCTIONS -d open_basedir=$OPEN_BASEDIR $wpcli --path=$folder/ $wp_command
+    errlog=$(mktemp /tmp/myvesta-wp-cli.XXXXXXXXXX) || exit 1
+    trap 'rm -f -- "$errlog"' EXIT
 fi
+
+(
+    if [ -n "$errlog" ]; then
+        exec 2>"$errlog" || exit 1
+    fi
+    sudo -u "$user" $WP_CLI_PACKAGES_DIR "/usr/bin/php$phpver" -d "disable_functions=$DISABLE_FUNCTIONS" -d "open_basedir=$OPEN_BASEDIR" "$wpcli" --path="$folder/" $wp_command
+)
 
 return_code=$?
 
@@ -141,8 +147,29 @@ if [ -f "/usr/local/bin/wp-cli/COLUMNS" ]; then
 fi
 
 if [ -z "$SHOW_ERRORS" ]; then
-    if grep -q "PHP Fatal error" /home/$user/web/$domain/wp-cli-error.log || [ $return_code -ne 0 ]; then
-        cat /home/$user/web/$domain/wp-cli-error.log >&2
+    # Stage the log in a private directory on the same filesystem for an atomic rename.
+    (
+        domain_dir="/home/$user/web/$domain"
+        enter_web_directory "$domain_dir" || exit 1
+        exec {domain_fd}<. || exit 1
+
+        umask 077
+        log_dir=$(mktemp -d -- .wp-cli-error.log.XXXXXXXXXX) || exit 1
+        trap 'rmdir -- "$log_dir"' EXIT
+
+        (
+            enter_web_directory "$domain_dir/$log_dir" || exit 1
+            [[ $(stat -c '%u:%a' -- .) =~ ^0:2?700$ ]] || exit 1
+            trap 'rm -f -- "$log_dir"' EXIT
+
+            dd of="$log_dir" conv=excl status=none || exit 1
+            chown -h -- "$user:" "$log_dir" || exit 1
+            # Use the pinned domain directory even if the staging directory has moved.
+            mv -fT -- "$log_dir" "/proc/self/fd/$domain_fd/wp-cli-error.log"
+        )
+    ) <"$errlog" 2>/dev/null
+    if grep -q 'PHP Fatal error' "$errlog" || [ "$return_code" -ne 0 ]; then
+        cat -- "$errlog" >&2
     fi
 fi
 #----------------------------------------------------------#
