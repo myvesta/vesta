@@ -17,7 +17,7 @@ source /etc/profile
 
 domain="$1"
 if [ -z "$domain" ]; then
-    echo "Usage: v-desinfect-wp DOMAIN"
+    echo "Usage: v-desinfect-wordpress DOMAIN"
     exit 1
 fi
 
@@ -27,9 +27,9 @@ if [ -z "$user" ]; then
     exit 1
 fi
 
-if [ ! -f "/usr/local/vesta/bin/v-wf-malware-hyperscan-with-remediate" ]; then
-    echo "= WordFence CLI is not installed. Installing..."
-    /usr/local/vesta/bin/v-install-wordfence-cli
+if [ ! -f "/usr/local/vesta/bin/v-imav-malware-scan" ]; then
+    echo "= Imunify Antivirus is not installed. Installing..."
+    /usr/local/vesta/bin/v-install-imav
 fi
 
 # absolute paths to maintenance scripts, in desired order
@@ -39,8 +39,8 @@ declare -a tasks=(
     "/usr/local/vesta/bin/v-fix-wordpress-core"
     "/usr/local/vesta/bin/v-delete-inactive-wordpress-plugins-and-themes"
     "/usr/local/vesta/bin/v-delete-wordpress-uploads-php-files"
-    "/usr/local/vesta/bin/v-wf-malware-hyperscan-with-remediate"
-    "INTERACTIVE=1 /usr/local/vesta/bin/v-wf-malware-hyperscan-with-remediate"
+    "/usr/local/vesta/bin/v-imav-malware-scan-with-remediate"
+    "INTERACTIVE=1 /usr/local/vesta/bin/v-imav-malware-scan-with-remediate"
 )
 
 # -------------------------------------------------------- #
@@ -83,7 +83,7 @@ for cmd in "${tasks[@]}"; do
         echo "=== $(basename "$cmd") $domain ==="
        "$cmd" "$domain"
     else
-            INTERACTIVE=1 /usr/local/vesta/bin/v-wf-malware-hyperscan-with-remediate $domain
+            INTERACTIVE=1 /usr/local/vesta/bin/v-imav-malware-scan-with-remediate $domain
     fi
 done
 

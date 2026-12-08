@@ -1,0 +1,14 @@
+#!/bin/bash
+
+cd /root
+if [ ! -d "myvesta-imunify-antivirus" ]; then
+    git clone https://github.com/isscbta/myvesta-imunify-antivirus.git
+    cd myvesta-imunify-antivirus
+    bash imav-install.sh
+    exit $?
+else
+    cd myvesta-imunify-antivirus
+    bash imav-update.sh
+    exit $?
+fi
+
