@@ -12,6 +12,10 @@
 # Argument definition
 format=${1-shell}
 
+if [ -z "$VESTA" ]; then
+    VESTA="/usr/local/vesta"
+fi
+
 source $VESTA/conf/vesta.conf
 
 # JSON list function
