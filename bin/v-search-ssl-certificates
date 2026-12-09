@@ -13,7 +13,7 @@
 format=${1-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -22,7 +22,7 @@ json_list() {
     i=1
     echo '['
     for str in $search_cmd; do
-        eval $str
+        parse_config_variables "$str"
         if [ "$i" -lt "$objects" ]; then
             echo -e  "\t\"$USER:$DOMAIN\","
         else
@@ -39,7 +39,7 @@ shell_list() {
     echo "USER   DOMAIN"
     echo "----   ------"
     for str in $search_cmd; do
-        eval $str
+        parse_config_variables "$str"
         echo "$USER $DOMAIN"
     done
 }
@@ -48,7 +48,7 @@ shell_list() {
 plain_list() {
     IFS=$'\n'
     for str in $search_cmd; do
-        eval $str
+        parse_config_variables "$str"
         echo -e "$USER\t$DOMAIN"
     done
 }
@@ -58,7 +58,7 @@ csv_list() {
     IFS=$'\n'
     echo "USER,DOMAIN"
     for str in $search_cmd; do
-        eval $str
+        parse_config_variables "$str"
         echo  "$USER,$DOMAIN"
     done
 }

@@ -16,7 +16,7 @@ account=$3
 format=${4-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -81,7 +81,7 @@ is_object_valid "mail/$domain" 'ACCOUNT' "$account"
 #----------------------------------------------------------#
 
 # Parsing mail account
-eval $(grep "ACCOUNT='$account'" $USER_DATA/mail/$domain.conf)
+parse_config_variables "$(grep "ACCOUNT='$account'" $USER_DATA/mail/$domain.conf)"
 
 # Listing data
 case $format in

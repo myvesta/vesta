@@ -28,7 +28,7 @@ ns8=${11}
 restart=${12}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/conf/vesta.conf
 
@@ -94,7 +94,7 @@ if [ -z $ns2 ]; then
     i=1
     ns=$(get_user_value '$NS')
     for nameserver in ${ns//,/ };do
-        eval ns$i=$nameserver
+        printf -v "ns$i" '%s' "$nameserver"
         (( ++i))
     done
 fi

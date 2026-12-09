@@ -16,7 +16,7 @@ sysctl="/sbin/sysctl"
 
 # Includes
 source /etc/profile.d/vesta.sh
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 
@@ -87,7 +87,7 @@ fi
 # Pasring iptables rules
 IFS=$'\n'
 for line in $(sort -r -n -k 2 -t \' $rules); do
-    eval $line
+    parse_config_variables "$line"
     if [ "$SUSPENDED" = 'no' ]; then
         proto="-p $PROTOCOL"
         port="--dport $PORT"
@@ -140,7 +140,7 @@ fi
 # Checking fail2ban support
 if [ ! -z "$FIREWALL_EXTENSION" ]; then
     for chain in $(cat $VESTA/data/firewall/chains.conf 2>/dev/null); do
-        eval $chain
+        parse_config_variables "$chain"
         if [[ "$PORT" =~ ,|-|: ]] ; then
             port="-m multiport --dports $PORT"
         else
@@ -155,7 +155,7 @@ if [ ! -z "$FIREWALL_EXTENSION" ]; then
     rm -f $tmp
 
     for ban in $(cat $VESTA/data/firewall/banlist.conf 2>/dev/null); do
-        eval $ban
+        parse_config_variables "$ban"
         echo -n "$iptables -I fail2ban-$CHAIN 1 -s $IP" >> $tmp
         echo " -j REJECT --reject-with icmp-port-unreachable" >> $tmp
     done

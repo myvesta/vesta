@@ -13,13 +13,13 @@
 format=${1-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 # JSON list function
 json_list() {
-    eval $(echo "$config"|egrep "$keys"|\
-        sed -e "s/[ ]*=/=/" -e "s/=[ ]*/=\'/" -e "s/$/'/")
+    parse_config_variables "$(echo "$config"|egrep "$keys"|\
+        sed -e "s/[ ]*=/=/" -e "s/=[ ]*/=\'/" -e "s/$/'/")"
     echo '{
     "CONFIG": {
         "memory_limit": "'$memory_limit'",

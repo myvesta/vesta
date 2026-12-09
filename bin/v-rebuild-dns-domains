@@ -15,7 +15,7 @@ restart=$2
 update_serial=$3
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/func/rebuild.sh
 source $VESTA/conf/vesta.conf
@@ -48,7 +48,7 @@ conf="$USER_DATA/dns.conf"
 ns=$(get_user_value '$NS')
 i=1
 for nameserver in ${ns//,/ };do
-    eval ns$i="$nameserver"
+    printf -v "ns$i" '%s' "$nameserver"
     i=$((i + 1))
 done
 

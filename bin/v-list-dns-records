@@ -15,17 +15,19 @@ domain=$2
 format=${3-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
     IFS=$'\n'
-    i=1
-    objects=$(grep ID $USER_DATA/dns/$domain.conf |wc -l)
+    local separator=''
     echo "{"
-    while read str; do
-        eval $str
-        VALUE=$(echo "$VALUE" |sed -e 's/"/\\"/g' -e "s/%quote%/'/g")
+    while IFS= read -r str || [[ -n $str ]]; do
+        parse_config_variables --dns-record "$str" || continue
+        VALUE=${VALUE//%quote%/\'}
+        VALUE=${VALUE//\\/\\\\}
+        VALUE=${VALUE//\"/\\\"}
+        printf '%s' "$separator"
         echo -n '    "'$ID'": {
         "RECORD": "'$RECORD'",
         "TYPE": "'$TYPE'",
@@ -36,13 +38,9 @@ json_list() {
         "TIME": "'$TIME'",
         "DATE": "'$DATE'"
     }'
-        if [ "$i" -lt "$objects" ]; then
-            echo ','
-        else
-            echo
-        fi
-        ((i++))
-    done < <(cat $USER_DATA/dns/$domain.conf)
+        separator=$',\n'
+    done < "$USER_DATA/dns/$domain.conf"
+    [[ -z $separator ]] || echo
     echo '}'
 }
 
@@ -51,33 +49,33 @@ shell_list() {
     IFS=$'\n'
     echo "ID^RECORD^TYPE^VALUE^DATE"
     echo "--^------^----^-----^----"
-    while read str; do
-        eval $str
+    while IFS= read -r str || [[ -n $str ]]; do
+        parse_config_variables --dns-record "$str" || continue
         echo "$ID^$RECORD^$TYPE^${VALUE:0:30}^$DATE"
-    done < <(cat $USER_DATA/dns/$domain.conf)
+    done < "$USER_DATA/dns/$domain.conf"
 }
 
 # PLAIN list function
 plain_list() {
     IFS=$'\n'
-    while read str; do
-        eval $str
-        VALUE=$(echo "$VALUE" |sed -e "s/%quote%/\\'/g")
-        echo -ne "$ID\t$RECORD\t$TYPE\t$PRIORITY\t$VALUE\t"
-        echo -e "$SUSPENDED\t$TIME\t$DATE"
-    done < <(cat $USER_DATA/dns/$domain.conf)
+    while IFS= read -r str || [[ -n $str ]]; do
+        parse_config_variables --dns-record "$str" || continue
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+            "$ID" "$RECORD" "$TYPE" "$PRIORITY" "${VALUE//%quote%/\'}" "$SUSPENDED" "$TIME" "$DATE"
+    done < "$USER_DATA/dns/$domain.conf"
 }
 
 # CSV list function
 csv_list() {
     IFS=$'\n'
     echo "ID,RECORD,TYPE,PRIORITY,VALUE,SUSPENDED,TIME,DATE"
-    while read str; do
-        eval $str
-        VALUE=$(echo "$VALUE" |sed -e "s/%quote%/\\'/g")
+    while IFS= read -r str || [[ -n $str ]]; do
+        parse_config_variables --dns-record "$str" || continue
+        VALUE=${VALUE//%quote%/\'}
+        VALUE=${VALUE//\"/\"\"}
         echo -n "$ID,$RECORD,$TYPE,$PRIORITY,\"$VALUE\","
         echo "$SUSPENDED,$TIME,$DATE"
-    done < <(cat $USER_DATA/dns/$domain.conf)
+    done < "$USER_DATA/dns/$domain.conf"
 }
 
 

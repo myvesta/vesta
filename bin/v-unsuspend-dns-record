@@ -17,7 +17,7 @@ id=$3
 restart=$4
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/conf/vesta.conf
 
@@ -44,17 +44,12 @@ is_object_valid "dns/$domain" 'ID' "$id"
 #                       Action                             #
 #----------------------------------------------------------#
 
-line=$(grep "ID='$id'" $USER_DATA/dns/$domain.conf)
-eval $line
-sed -i "/^ID='$id'/d" $USER_DATA/dns/$domain.conf
+line=$(grep "^ID='$id'" "$USER_DATA/dns/$domain.conf")
+parse_config_variables --dns-record "$line" || check_result "$E_PARSING" "Invalid DNS record"
 
-# Adding record
-dns_rec="ID='$id' RECORD='$RECORD' TYPE='$TYPE' PRIORITY='$PRIORITY'"
-dns_rec="$dns_rec VALUE='$VALUE' SUSPENDED='no' TIME='$TIME' DATE='$DATE'"
-echo "$dns_rec" >> $USER_DATA/dns/$domain.conf
-
-# Sorting records
-sort_dns_records
+# Updating record
+SUSPENDED=no
+replace_dns_record || check_result "$E_PARSING" "Unable to update DNS record"
 
 # Updating zone
 if [[ "$DNS_SYSTEM" =~ named|bind ]]; then

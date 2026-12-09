@@ -34,7 +34,7 @@ if [[ $backup == "/backup/"* ]]; then
 fi
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/func/ip.sh
 source $VESTA/func/db.sh
@@ -362,7 +362,7 @@ if [ "$web" != 'no' ] && [ ! -z "$WEB_SYSTEM" ]; then
 
         # Restoring web.conf
         if [ -z "$check_config" ]; then
-            eval $(cat $tmpdir/web/$domain/vesta/web.conf)
+            parse_config_variables "$(cat $tmpdir/web/$domain/vesta/web.conf)"
 
             # Deleting conflicting aliases
             for dom_alias in ${ALIAS//,/ }; do
@@ -714,7 +714,7 @@ if [ "$db" != 'no' ] && [ ! -z "$DB_SYSTEM" ]; then
 
         # Restore database config
         if [ -z "$check_config" ]; then
-            eval $(cat $tmpdir/db/$database/vesta/db.conf)
+            parse_config_variables "$(cat $tmpdir/db/$database/vesta/db.conf)"
             DB=$(echo "$DB"  |sed -e "s/${old_user}_//")
             DB="${user}_${DB}"
             DBUSER=$(echo "$DBUSER" |sed -e "s/${old_user}_//")
@@ -724,7 +724,7 @@ if [ "$db" != 'no' ] && [ ! -z "$DB_SYSTEM" ]; then
             str="$str SUSPENDED='no' TIME='$(date +%T)' DATE='$(date +%F)'"
             echo $str >> $USER_DATA/db.conf
         else
-            eval $(grep "DB='$database'" $USER_DATA/db.conf)
+            parse_config_variables "$(grep "DB='$database'" $USER_DATA/db.conf)"
         fi
 
         # Unziping database dump

@@ -14,7 +14,7 @@ user=$1
 format=${2-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -22,8 +22,8 @@ json_list() {
     i=1
     objects=$(grep NID $USER_DATA/notifications.conf |wc -l)
     echo "{"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         TOPIC=$(echo "$TOPIC" |sed -e "s/%quote%/'/g")
         NOTICE=$(echo "$NOTICE" |sed -e "s/%quote%/'/g")
         echo -n '    "'$NID'": {
@@ -48,8 +48,8 @@ json_list() {
 # SHELL list function
 shell_list() {
     IFS=$'\n'
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo "$TOPIC" |sed -e "s/%quote%/'/g"
         echo "$NOTICE" |sed -e "s/%quote%/'/g"
         echo "$DATE $TIME"
@@ -61,8 +61,8 @@ shell_list() {
 # PLAIN list function
 plain_list() {
     IFS=$'\n'
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         TOPIC=$(echo "$TOPIC" |sed -e "s/%quote%/'/g")
         NOTICE=$(echo "$NOTICE" |sed -e "s/%quote%/'/g")
         echo -e "$NID\t$TOPIC\t$NOTICE\t$TIME\t$DATE"
@@ -73,8 +73,8 @@ plain_list() {
 csv_list() {
     IFS=$'\n'
     echo "NID,TOPIC,NOTICE,TIME,DATE"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         TOPIC=$(echo "$TOPIC" |sed -e "s/%quote%/'/g")
         NOTICE=$(echo "$NOTICE" |sed -e "s/%quote%/'/g")
         echo "$NID,\"$TOPIC\",\"$NOTICE\",$TIME,$DATE"

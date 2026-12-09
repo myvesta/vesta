@@ -16,7 +16,7 @@ backup=$2
 format=${3-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 fields="\$BACKUP \$TYPE \$SIZE \$WEB \$DNS \$DB \$MAIL \$CRON \$UDIR"
 fields="$fields \$RUNTIME \$TIME \$DATE"
@@ -85,7 +85,7 @@ is_object_valid 'backup' 'BACKUP' "$backup"
 #----------------------------------------------------------#
 
 # Parsing backup config
-eval $(grep "BACKUP='$backup'" $USER_DATA/backup.conf)
+parse_config_variables "$(grep "BACKUP='$backup'" $USER_DATA/backup.conf)"
 
 # Listing data
 case $format in

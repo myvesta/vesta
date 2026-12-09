@@ -30,7 +30,7 @@ get_ip_iface() {
 is_ip_key_empty() {
     key="$1"
     string=$(cat $VESTA/data/ips/$ip)
-    eval $string
+    parse_config_variables "$string"
     eval value="$key"
     if [ ! -z "$value" ] && [ "$value" != '0' ]; then
         key="$(echo $key|sed -e "s/\$U_//")"
@@ -44,7 +44,7 @@ update_ip_value() {
     value="$2"
     conf="$VESTA/data/ips/$ip"
     str=$(cat $conf)
-    eval $str
+    parse_config_variables "$str"
     c_key=$(echo "${key//$/}")
     eval old="${key}"
     old=$(echo "$old" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
@@ -128,7 +128,7 @@ decrease_ip_value() {
 get_ip_value() {
     key="$1"
     string=$(cat $VESTA/data/ips/$ip)
-    eval $string
+    parse_config_variables "$string"
     eval value="$key"
     echo "$value"
 }

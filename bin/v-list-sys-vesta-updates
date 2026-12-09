@@ -13,7 +13,7 @@
 format=${1-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 fields="\$NAME \$VERSION \$RELEASE \$ARCH \$UPDATED \$DESCR \$TIME \$DATE"
 
@@ -24,7 +24,7 @@ json_list() {
     objects=$(echo -e "$data" |grep NAME |wc -l)
     echo "{"
     for str in $(echo -e "$data"); do
-        eval $str
+        parse_config_variables "$str"
         echo -n '    "'$NAME'": {
         "VERSION": "'$VERSION'",
         "RELEASE": "'$RELEASE'",
@@ -50,7 +50,7 @@ shell_list() {
     echo "PKG   VER   REL   ARCH   UPDT   DATE"
     echo "---   ---   ---   ----   ----   ----"
     for str in $(echo -e "$data"); do
-        eval $str
+        parse_config_variables "$str"
         echo "$NAME $VERSION $RELEASE $ARCH $UPDATED $DATE"
     done
 }

@@ -13,11 +13,11 @@
 format=${1-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
-    eval $(echo "$config" |egrep "$keys" |tr -d ';'| awk '{print $1"="$2}')
+    PARSE_DOUBLE_QUOTES_VAR=1 parse_config_variables "$(echo "$config" |egrep "$keys" |tr -d ';'| awk '{print $1"="$2}')"
     echo '{
     "CONFIG": {
         "worker_processes": "'$worker_processes'",
