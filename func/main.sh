@@ -1352,83 +1352,69 @@ check_if_service_is_enabled_with_alternate_name() {
     fi
 }
 
-# Parsing config variables with key='value' and key="value" pairs and setting them as variables, without using Perl.
-# Inspired by HestiaCP function 'parse_object_kv_list_non_eval' and improved
+# Read literal config assignments in order. Double quotes are opt-in.
 parse_config_variables() {
-    # Let's combine all the parameters into one string, replace the new lines with a space
-    local str="${*//$'\n'/ }"
-    str=${str//\\\'/---QUOTE---}
-    str=${str//\\\"/---DQUOTE---}
-    local backup_str=$str
+    local str="$*" key val part
+    local separators='^[[:space:];]+'
+    local assignment='^([A-Za-z][[:alnum:]_]*)='
+    local plain="^[^[:space:];'\"\\\\]+"
+    # Vesta also accepts backslash-escaped quotes inside quoted fields.
+    local single_quoted="^'(([^']|\\\\')*)'"
+    local double_quoted='^"(([^"]|\\")*)"'
 
-    local key val match i length length_val prefix position cut
-    i=0
-    # Searching for key='value' blocks
-    # Loop until we find the next key='value'
-    while [[ $str =~ ([A-Za-z][[:alnum:]_]*)=\'([^\']*)\' ]]; do
-        key="${BASH_REMATCH[1]}"
-        val="${BASH_REMATCH[2]}"
-        match="${BASH_REMATCH[0]}"
-        length=${#match}
-        length_val=${#match}
+    while [[ -n $str ]]; do
+        if [[ $str =~ $separators ]]; then
+            str=${str:${#BASH_REMATCH[0]}}
+            continue
+        fi
+        if [[ $str == '#'* ]]; then
+            [[ $str == *$'\n'* ]] || break
+            str=${str#*$'\n'}
+            continue
+        fi
 
-        # Key validation: alphanumeric, length 2–66 (key must start and end with a letter/number)
-        if ! [[ "$key" =~ ^[[:alnum:]][_[:alnum:]]{0,64}[[:alnum:]]$ ]]; then
+        key=
+        val=
+        if [[ $str =~ $assignment ]]; then
+            key=${BASH_REMATCH[1]}
+            str=${str:${#BASH_REMATCH[0]}}
+        fi
+
+        # Consume a whole word, including quoted text inside it, so that an
+        # assignment-looking substring in a value cannot become a new key.
+        while [[ -n $str && ! $str =~ $separators ]]; do
+            case $str in
+                \'*)
+                    [[ $str =~ $single_quoted ]] || return 0
+                    part=${BASH_REMATCH[0]}
+                    val+=${BASH_REMATCH[1]//$'\n'/ }
+                    ;;
+                \"*)
+                    [[ $str =~ $double_quoted ]] || return 0
+                    part=${BASH_REMATCH[0]}
+                    val+=${BASH_REMATCH[1]//$'\n'/ }
+                    [[ -n $PARSE_DOUBLE_QUOTES_VAR ]] || key=
+                    ;;
+                \\*)
+                    part=${str:0:2}
+                    [[ $part == $'\\\n' ]] || val+=${part:1}
+                    ;;
+                *)
+                    [[ $str =~ $plain ]] || return 1
+                    part=${BASH_REMATCH[0]}
+                    val+=$part
+                    ;;
+            esac
+            str=${str:${#part}}
+        done
+
+        [[ -n $key ]] || continue
+        if ! [[ $key =~ ^[[:alnum:]][_[:alnum:]]{0,64}[[:alnum:]]$ ]]; then
             check_result "$E_INVALID" "Invalid key format [$key]"
         fi
-
-        # Declaring a global variable
-        val=${val/---QUOTE---/\\\'}
-        val=${val/---DQUOTE---/\\\"}
-        declare -g "$key"="$val"
-
-        # Let's remove the processed part from str to continue
-        prefix=${str%%"$key="*}
-        position=${#prefix}
-        cut=$((position + 1 + length_val))
-        str=${str:cut}
-        ((i++))
-        if [ $i -eq 100 ]; then
-            check_result "$E_INVALID" "Potentially conf-parsing infinite loop detected"
-        fi
+        declare -g "$key=$val"
     done
-
-    # Terminate function if we don't expect strings with double apostrophes
-    if [ -z "$PARSE_DOUBLE_QUOTES_VAR" ]; then
-        return;
-    fi
-
-    # Searching for key="value" blocks
-    str=$backup_str
-    i=0
-    # Loop until we find the next key="value"
-    while [[ $str =~ ([A-Za-z][[:alnum:]_]*)=\"([^\"]*)\" ]]; do
-        key="${BASH_REMATCH[1]}"
-        val="${BASH_REMATCH[2]}"
-        match="${BASH_REMATCH[0]}"
-        length=${#match}
-        length_val=${#match}
-
-        # Key validation: alphanumeric, length 2–66 (key must start and end with a letter/number)
-        if ! [[ "$key" =~ ^[[:alnum:]][_[:alnum:]]{0,64}[[:alnum:]]$ ]]; then
-            check_result "$E_INVALID" "Invalid key format [$key]"
-        fi
-
-        # Declaring a global variable
-        val=${val/---QUOTE---/\\\'}
-        val=${val/---DQUOTE---/\\\"}
-        declare -g "$key"="$val"
-
-        # Let's remove the processed part from str to continue
-        prefix=${str%%"$key="*}
-        position=${#prefix}
-        cut=$((position + 1 + length_val))
-        str=${str:cut}
-        ((i++))
-        if [ $i -eq 100 ]; then
-            check_result "$E_INVALID" "Potentially conf-parsing infinite loop detected"
-        fi
-    done
+    return 0
 }
 
 # Return OK (0) if domain is unsupended
