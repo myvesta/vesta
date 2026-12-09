@@ -79,7 +79,7 @@ $BIN/v-update-firewall
 if [ "$WEB_SYSTEM" == 'nginx' ] || [ "$PROXY_SYSTEM" == 'nginx' ]; then
     if [ "$port_ext" == "80,443" ] && [ "$action" == "DROP" ]; then
         NEWIP=$ip
-        parse_object_kv_list_non_eval "$oldvalues"
+        parse_config_variables "$oldvalues"
         sed -i "s|$IP|$NEWIP|g" /etc/nginx/conf.d/block-firewall.conf
         systemctl restart nginx
     fi

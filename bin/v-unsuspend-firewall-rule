@@ -41,7 +41,7 @@ update_object_value ../../data/firewall/rules RULE $rule '$SUSPENDED' no
 $BIN/v-update-firewall
 
 if [ "$WEB_SYSTEM" == 'nginx' ] || [ "$PROXY_SYSTEM" == 'nginx' ]; then
-    parse_object_kv_list_non_eval "$oldvalues"
+    parse_config_variables "$oldvalues"
     if [ "$PORT" == "80,443" ] && [ "$ACTION" == "DROP" ]; then
         touch /etc/nginx/conf.d/block-firewall.conf
         if ! grep -q "deny $IP;" /etc/nginx/conf.d/block-firewall.conf; then

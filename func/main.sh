@@ -1353,8 +1353,8 @@ check_if_service_is_enabled_with_alternate_name() {
 }
 
 # Parsing config variables with key='value' and key="value" pairs and setting them as variables, without using Perl.
-# Inspired by HestiaCP function and improved
-parse_object_kv_list_non_eval() {
+# Inspired by HestiaCP function 'parse_object_kv_list_non_eval' and improved
+parse_config_variables() {
     # Let's combine all the parameters into one string, replace the new lines with a space
     local str="${*//$'\n'/ }"
     str=${str//\\\'/---QUOTE---}

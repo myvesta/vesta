@@ -24,7 +24,7 @@ is_package_avalable() {
     usr_data=$(cat $USER_DATA/user.conf)
     IFS=$'\n'
     for key in $usr_data; do
-        parse_object_kv_list_non_eval $key
+        parse_config_variables $key
     done
 
     WEB_DOMAINS='0'
@@ -36,7 +36,7 @@ is_package_avalable() {
 
     pkg_data=$(cat $VESTA/data/packages/$package.pkg |grep -v TIME |\
         grep -v DATE)
-    parse_object_kv_list_non_eval $pkg_data
+    parse_config_variables $pkg_data
 
     # Checking usage agains package limits
     if [ "$WEB_DOMAINS" != 'unlimited' ]; then
@@ -81,8 +81,8 @@ is_package_avalable() {
 }
 
 change_user_package() {
-    parse_object_kv_list_non_eval $(cat $USER_DATA/user.conf)
-    parse_object_kv_list_non_eval $(cat $VESTA/data/packages/$package.pkg |egrep -v "TIME|DATE")
+    parse_config_variables $(cat $USER_DATA/user.conf)
+    parse_config_variables $(cat $VESTA/data/packages/$package.pkg |egrep -v "TIME|DATE")
     echo "FNAME='$FNAME'
 LNAME='$LNAME'
 PACKAGE='$package'
