@@ -28,29 +28,35 @@ get_ip_iface() {
 
 # Check ip address specific value
 is_ip_key_empty() {
-    key="$1"
-    string=$(cat $VESTA/data/ips/$ip)
+    local _ip_field=${1#\$}
+    if [[ ! $_ip_field =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        check_result "$E_INVALID" "Invalid IP field [$_ip_field]"
+    fi
+
+    string=$(cat "$VESTA/data/ips/$ip")
     parse_config_variables "$string"
-    eval value="$key"
-    if [ ! -z "$value" ] && [ "$value" != '0' ]; then
-        key="$(echo $key|sed -e "s/\$U_//")"
-        check_result $E_EXISTS "IP is in use / $key = $value"
+    value=${!_ip_field-}
+    if [ -n "$value" ] && [ "$value" != '0' ]; then
+        check_result "$E_EXISTS" "IP is in use / ${_ip_field#U_} = $value"
     fi
 }
 
 # Update ip address value
 update_ip_value() {
-    key="$1"
+    local _ip_field=${1#\$}
+    if [[ ! $_ip_field =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        check_result "$E_INVALID" "Invalid IP field [$_ip_field]"
+    fi
+
     value="$2"
     conf="$VESTA/data/ips/$ip"
-    str=$(cat $conf)
+    str=$(cat "$conf")
     parse_config_variables "$str"
-    c_key=$(echo "${key//$/}")
-    eval old="${key}"
+    old=${!_ip_field-}
     old=$(echo "$old" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
     new=$(echo "$value" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
-    sed -i "$str_number s/$c_key='${old//\*/\\*}'/$c_key='${new//\*/\\*}'/g"\
-        $conf
+    sed -i "$str_number s/$_ip_field='${old//\*/\\*}'/$_ip_field='${new//\*/\\*}'/g" \
+        "$conf"
 }
 
 # Get ip name
@@ -126,11 +132,14 @@ decrease_ip_value() {
 
 # Get ip address value
 get_ip_value() {
-    key="$1"
-    string=$(cat $VESTA/data/ips/$ip)
+    local _ip_field=${1#\$} string
+    if [[ ! $_ip_field =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        check_result "$E_INVALID" "Invalid IP field [$_ip_field]"
+    fi
+
+    string=$(cat "$VESTA/data/ips/$ip")
     parse_config_variables "$string"
-    eval value="$key"
-    echo "$value"
+    printf '%s\n' "${!_ip_field-}"
 }
 
 

@@ -51,7 +51,8 @@ source /usr/local/vesta/func/error.sh
 # Event string for logger
 for ((I=1; I <= $# ; I++)); do
     if [[ "$HIDE" != $I ]]; then
-        ARGUMENTS="$ARGUMENTS '$(eval echo \$${I})'"
+        # Keep carriage returns and newlines from splitting the log entry.
+        ARGUMENTS="$ARGUMENTS '${!I//[$'\r\n']/ }'"
     else
         ARGUMENTS="$ARGUMENTS '******'"
     fi
@@ -289,23 +290,34 @@ is_object_unsuspended() {
     fi
 }
 
+# Validate a field name before indirect expansion or substitution.
+validate_object_field() {
+    if [[ ! $1 =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
+        check_result "$E_INVALID" "Invalid object field [$1]"
+    fi
+}
+
 # Check if object value is empty
 is_object_value_empty() {
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
     str=$(grep "$2='$3'" $USER_DATA/$1.conf)
     parse_config_variables "$str"
-    eval value=$4
+    value=${!_object_field-}
     if [ ! -z "$value" ] && [ "$value" != 'no' ]; then
-        check_result $E_EXISTS "${4//$}=$value is already exists"
+        check_result $E_EXISTS "$_object_field=$value is already exists"
     fi
 }
 
 # Check if object value is empty
 is_object_value_exist() {
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
     str=$(grep "$2='$3'" $USER_DATA/$1.conf)
     parse_config_variables "$str"
-    eval value=$4
+    value=${!_object_field-}
     if [ -z "$value" ] || [ "$value" = 'no' ]; then
-        check_result $E_NOTEXIST "${4//$}=$value doesn't exist"
+        check_result $E_NOTEXIST "$_object_field=$value doesn't exist"
     fi
 }
 
@@ -350,53 +362,62 @@ if_dir_exists() {
 
 # Get object value
 get_object_value() {
-    object=$(grep "$2='$3'" $USER_DATA/$1.conf)
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
+    object=$(grep "$2='$3'" "$USER_DATA/$1.conf")
     parse_config_variables "$object"
-    eval echo $4
+    printf '%s\n' "${!_object_field-}"
 }
 
 # Update object value
 update_object_value() {
-    row=$(grep -nF "$2='$3'" $USER_DATA/$1.conf)
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
+    row=$(grep -nF "$2='$3'" "$USER_DATA/$1.conf")
     lnr=$(echo $row | cut -f 1 -d ':')
     object=$(echo $row | sed "s/^$lnr://")
     parse_config_variables "$object"
-    eval old="$4"
-    old=$(echo "$old" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
-    new=$(echo "$5" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
-    sed -i "$lnr s/${4//$/}='${old//\*/\\*}'/${4//$/}='${new//\*/\\*}'/g" \
-        $USER_DATA/$1.conf
+    old=${!_object_field-}
+    old=$(printf '%s\n' "$old" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
+    new=$(printf '%s\n' "$5" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
+    sed -i "$lnr s/$_object_field='${old//\*/\\*}'/$_object_field='${new//\*/\\*}'/g" \
+        "$USER_DATA/$1.conf"
 }
 
 # Add object key
 add_object_key() {
-    row=$(grep -n "$2='$3'" $USER_DATA/$1.conf)
+    validate_object_field "$4"
+    validate_object_field "$5"
+    row=$(grep -n "$2='$3'" "$USER_DATA/$1.conf")
     lnr=$(echo $row | cut -f 1 -d ':')
     object=$(echo $row | sed "s/^$lnr://")
-    if [ -z "$(echo $object |grep $4=)" ]; then
-        eval old="$4"
-        sed -i "$lnr s/$5='/$4='' $5='/" $USER_DATA/$1.conf
+    if ! grep -qF -- "$4=" <<< "$object"; then
+        sed -i "$lnr s/$5='/$4='' $5='/" "$USER_DATA/$1.conf"
     fi
 }
 
 # Search objects
 search_objects() {
+    local _object_field=$4
+    validate_object_field "$_object_field"
     OLD_IFS="$IFS"
     IFS=$'\n'
-    for line in $(grep $2=\'$3\' $USER_DATA/$1.conf); do
+    for line in $(grep "$2='$3'" "$USER_DATA/$1.conf"); do
         parse_config_variables "$line"
-        eval echo \$$4
+        printf '%s\n' "${!_object_field-}"
     done
     IFS="$OLD_IFS"
 }
 
 # List objects
 list_objects() {
+    local _object_field=$2
+    validate_object_field "$_object_field"
     OLD_IFS="$IFS"
     IFS=$'\n'
-    for line in $(cat $USER_DATA/$1.conf); do
+    for line in $(cat "$USER_DATA/$1.conf"); do
         parse_config_variables "$line"
-        eval echo \$$2
+        printf '%s\n' "${!_object_field-}"
     done
     IFS="$OLD_IFS"
 }
@@ -947,9 +968,13 @@ is_no_new_line_format() {
 
 # Format validation controller
 is_format_valid() {
-    for arg_name in $*; do
-        eval arg=\$$arg_name
-        if [ !  -z "$arg" ]; then
+    local arg_name arg
+    for arg_name in "$@"; do
+        if [[ ! $arg_name =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
+            check_result "$E_INVALID" "Invalid argument name [$arg_name]"
+        fi
+        arg=${!arg_name-}
+        if [ -n "$arg" ]; then
             case $arg_name in
                 account)        is_user_format_valid "$arg" "$arg_name";;
                 action)         is_fw_action_format_valid "$arg";;
