@@ -48,9 +48,10 @@ get_domain_values 'web'
 
 # Defining statistic dir
 stats_dir="$HOMEDIR/$user/web/$domain/stats"
+is_dir_symlink "$stats_dir"
 
 # Deleting dir content
-rm -rf $stats_dir/*
+rm -rf -- "$stats_dir"/*
 
 # Deleting config
 rm -f /etc/awstats/$STATS.$domain_idn.conf

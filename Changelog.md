@@ -1,4 +1,4 @@
-Version 0.9.9-0-23 - 0.9.9-0-24 [2026-12-02 - 2026-12-06]
+Version 0.9.9-0-23 - 0.9.9-0-25 [2026-12-02 - 2026-12-10]
 ==================================================
 * Security improvement: Swapping 'eval' with 'parse_config_variables' function
 * Security fix for PHP-FPM sockets permissions (reported by: Tadas Ž. - https://github.com/ootada )
@@ -7,7 +7,8 @@ Version 0.9.9-0-23 - 0.9.9-0-24 [2026-12-02 - 2026-12-06]
 * Security fix for CronJob entry (patched by Luka Paunović DCX Web Hosting)
 * Security fix for v-fix-website-permissions: php_chmod override file is spliced unquoted into a root find -exec (reported by: ozgun kultekin, wakefield)
 * Security fix for: Lock WordPress chowns through a symlink in the user's web root (reported by: ozgun kultekin, wakefield)
-* Security fix for: Favourites star (v-add-user-favourites) lets a panel user run commands as root (reported by kta1kri https://github.com/kta1kri )
+* Security fix for: Favourites star (v-add-user-favourites) lets a panel user run commands as root (reported by ozgun kultekin, wakefield and kta1kri https://github.com/kta1kri )
+* Security fix for: Directory names in the user's own stats folder become GNU sed commands run as root (reported by: ozgun kultekin, wakefield)
 
 Version 0.9.9-0-22 [2026-11-06]
 ==================================================
