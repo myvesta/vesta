@@ -191,6 +191,7 @@ show_parsed_records() {
 
 load_existing_records() {
     local line key value_unescaped
+    local ID RECORD TYPE PRIORITY VALUE SUSPENDED TIME DATE DNS_RECORD_TTL
 
     EXISTING_IDS=()
     EXISTING_KEYS=()
@@ -198,8 +199,7 @@ load_existing_records() {
     while IFS= read -r line || [ -n "$line" ]; do
         [ -z "$line" ] && continue
 
-        unset ID RECORD TYPE PRIORITY VALUE SUSPENDED TIME DATE
-        eval "$line"
+        parse_config_variables --dns-record "$line" || check_result "$E_PARSING" "Invalid DNS record"
 
         value_unescaped="${VALUE//%quote%/\'}"
         key=$(build_key "$RECORD" "$TYPE" "$PRIORITY" "$value_unescaped")

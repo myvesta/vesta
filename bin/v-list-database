@@ -15,7 +15,7 @@ database=$2
 format=${3-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -75,7 +75,7 @@ is_object_valid 'db' 'DB' "$database"
 #----------------------------------------------------------#
 
 # Parsing database
-eval $(grep "DB='$database'" $USER_DATA/db.conf)
+parse_config_variables "$(grep "DB='$database'" $USER_DATA/db.conf)"
 
 # Listing data
 case $format in

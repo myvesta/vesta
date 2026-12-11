@@ -19,7 +19,7 @@ priority=$5
 restart=$6
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/conf/vesta.conf
 
@@ -52,8 +52,8 @@ is_object_valid "dns/$domain" 'ID' "$id"
 #----------------------------------------------------------#
 
 # Parsing domain config
-line=$(grep "ID='$id'" $USER_DATA/dns/$domain.conf)
-eval $line
+line=$(grep "^ID='$id'" "$USER_DATA/dns/$domain.conf")
+parse_config_variables --dns-record "$line" || check_result "$E_PARSING" "Invalid DNS record"
 
 # Null priority for none MX/SRV records
 if [ "$TYPE" != 'MX' ] && [ "$TYPE" != 'SRV' ]; then
@@ -72,23 +72,14 @@ fi
 is_dns_fqnd "$TYPE" "$dvalue"
 is_dns_nameserver_valid "$domain" "$TYPE" "$dvalue"
 
-# Deleting old record
-sed -i "/^ID='$id'/d" $USER_DATA/dns/$domain.conf
-
 # Generating timestamp
 time_n_date=$(date +'%T %F')
 time=$(echo "$time_n_date" |cut -f 1 -d \ )
 date=$(echo "$time_n_date" |cut -f 2 -d \ )
 
-# Adding record
-dns_rec="ID='$id' RECORD='$RECORD' TYPE='$TYPE' PRIORITY='$priority'"
-# The existing zone writer and panel list decode this quote marker.
-dvalue=${dvalue//\'/%quote%}
-dns_rec="$dns_rec VALUE='$dvalue' SUSPENDED='no' TIME='$time' DATE='$date'"
-printf '%s\n' "$dns_rec" >> $USER_DATA/dns/$domain.conf
-
-# Sorting records
-sort_dns_records
+# Updating record
+PRIORITY=$priority VALUE=$dvalue SUSPENDED=no TIME=$time DATE=$date
+replace_dns_record || check_result "$E_PARSING" "Unable to update DNS record"
 
 # Updating zone
 if [[ "$DNS_SYSTEM" =~ named|bind ]]; then

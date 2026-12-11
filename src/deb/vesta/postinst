@@ -36,6 +36,11 @@ else
     systemctl enable vesta
 fi
 
+# Fix login_url.php permissions
+if [ -f "/usr/local/vesta/web/inc/login_url.php" ]; then
+    chmod 0600 /usr/local/vesta/web/inc/login_url.php
+fi
+
 # Harden PHP-FPM sockets permissions
 if [ ! -f "/usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions" ]; then
     echo "== Harden PHP-FPM sockets permissions"

@@ -14,7 +14,7 @@ user=$1
 format=${2-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -23,7 +23,7 @@ json_list() {
     objects=$(grep BACKUP $USER_DATA/backup.conf |wc -l)
     echo "{"
     while read -r str; do
-        eval $str
+        parse_config_variables "$str"
         echo -n '    "'$BACKUP'": {
         "TYPE": "'$TYPE'",
         "SIZE": "'$SIZE'",
@@ -52,8 +52,8 @@ shell_list() {
     IFS=$'\n'
     echo "BACKUP   TYPE   SIZE  TIME  DATE"
     echo "------   ----   ---   ----  ----"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo "$BACKUP $TYPE $SIZE $RUNTIME $DATE"
     done < <(cat $USER_DATA/backup.conf)
 }
@@ -61,8 +61,8 @@ shell_list() {
 # PLAIN list function
 plain_list() {
     IFS=$'\n'
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -ne "$BACKUP\t$TYPE\t$SIZE\t$WEB\t$DNS\t$MAIL\t$CRON\t$UDIR\t"
         echo -e "$RUNTIME\t$TIME\t$DATE"
     done < <(cat $USER_DATA/backup.conf)
@@ -72,8 +72,8 @@ plain_list() {
 csv_list() {
     IFS=$'\n'
     echo "BACKUP,TYPE,SIZE,WEB,DNS,MAIL,CRON,UDIR,RUNTIME,TIME,DATE"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -n "$BACKUP,$TYPE,$SIZE,\"$WEB\",\"$DNS\",\"$MAIL\",\"$CRON\","
         echo "\"$UDIR\",$RUNTIME,$TIME,$DATE"
     done < <(cat $USER_DATA/backup.conf)

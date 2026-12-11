@@ -97,7 +97,7 @@ remote_dns_health_check() {
 
     # Starting health-check
     for str in $(grep "SUSPENDED='no'" $VESTA/conf/dns-cluster.conf); do
-        eval $str
+        parse_config_variables "$str"
 
         # Checking host connection
         cluster_cmd v-list-user $DNS_USER

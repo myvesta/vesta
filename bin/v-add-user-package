@@ -28,7 +28,7 @@ is_package_new() {
 }
 
 is_package_consistent() {
-    parse_object_kv_list_non_eval $(cat $pkg_dir/$package.pkg)
+    parse_config_variables $(cat $pkg_dir/$package.pkg)
     if [ "$WEB_DOMAINS" != 'unlimited' ]; then
         is_int_format_valid $WEB_DOMAINS 'WEB_DOMAINS'
     fi

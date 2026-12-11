@@ -15,7 +15,7 @@ user=$2
 
 # Includes
 source $VESTA/func/ip.sh
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 
@@ -47,7 +47,7 @@ USER_DATA=$VESTA/data/users/$user
 web_data=$(grep "DOMAIN='$domain'" $VESTA/data/users/$owner/web.conf)
 if [ ! -z "$web_data" ]; then
     $BIN/v-suspend-web-domain $owner $domain >> /dev/null 2>&1
-    eval $web_data
+    parse_config_variables "$web_data"
 
     # Change IP
     if [ ! -z "$ip" ]; then
@@ -108,7 +108,7 @@ fi
 # DNS domain
 dns_data=$(grep "DOMAIN='$domain'" $VESTA/data/users/$owner/dns.conf)
 if [ ! -z "$dns_data" ]; then
-    eval $dns_data
+    parse_config_variables "$dns_data"
 
     # Change IP
     if [ ! -z "$ip" ]; then

@@ -15,56 +15,62 @@ object=$2
 format=${3-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 # Json list function
 json_list_search() {
-    echo '{'
-    fileds_count=$(echo $fields| wc -w )
-    while read line; do
-        eval $line
-        if [ -n "$list_data" ]; then
-            echo -e '        },'
-        fi
-        i=1
-        IFS=' '
-        for field in $fields; do
-            eval value=\"$field\"
-            value=$(echo "$value"|sed -e 's/"/\\"/g' -e "s/%quote%/'/g")
-            if [ $i -eq 1 ]; then
-                (( ++i))
-                echo -e "\t\"$value\": {"
-            else
-                if [ $i -lt $fileds_count ]; then
-                    (( ++i))
-                    echo -e "\t\t\"${field//$/}\": \"${value//,/, }\","
-                else
-                    echo -e "\t\t\"${field//$/}\": \"${value//,/, }\""
-                    list_data=1
-                fi
-            fi
+    local LC_ALL=C
+    local line field value control escaped field_separator row_separator=
+    local control_chars=$'[\x01-\x1f]'
+
+    printf '{\n'
+    while IFS= read -r line; do
+        parse_config_variables "$line"
+        printf '%s\t"%s": {\n' "$row_separator" "$ID"
+        field_separator=
+        for field in "${fields[@]:1}"; do
+            value=${!field}
+            value=${value//%quote%/\'}
+            value=${value//,/, }
+            value=${value//\\/\\\\}
+            value=${value//\"/\\\"}
+            while [[ $value =~ $control_chars ]]; do
+                control=${BASH_REMATCH[0]}
+                printf -v escaped '\\u%04x' "'$control"
+                value=${value//"$control"/"$escaped"}
+            done
+            printf '%s\t\t"%s": "%s"' "$field_separator" "$field" "$value"
+            field_separator=$',\n'
         done
-    done < $conf
-    if [ -n "$list_data" ]; then
-        echo -e '        }'
+        printf '\n'
+        row_separator=$'        },\n'
+    done < "$conf"
+    if [[ -n $row_separator ]]; then
+        printf '        }\n'
     fi
-    echo -e '}'
+    printf '}\n'
 }
 
 # Shell list function
 shell_list_search() {
-    if [ -z "$nohead" ] ; then
-        echo "${fields//$/}"
-        for a in $fields; do
-            echo -e "------ \c"
-        done
-        echo
+    local IFS=$1 line field value
+    local -a values
+
+    if [[ $IFS == '~' ]]; then
+        printf '%s\n------ \n' "${fields[*]}"
     fi
-    while read line ; do
-        eval $line
-        eval echo "$fields" | sed "s/%quote%/'/g"
-    done < $conf
+    while IFS= read -r line; do
+        parse_config_variables "$line"
+        values=()
+        for field in "${fields[@]}"; do
+            value=${!field}
+            if [[ -n $value || $IFS == '~' ]]; then
+                values+=("${value//%quote%/\'}")
+            fi
+        done
+        printf '%s\n' "${values[*]}"
+    done < "$conf"
 }
 
 #----------------------------------------------------------#
@@ -108,8 +114,12 @@ for row in $search; do
 
     # Parsing result
     type=$(echo $row |cut -f 1 -d : |cut -f 8 -d /)
-    data=$(echo $row |cut -f 2,3,4,5 -d :)
-    eval "$data"
+    data=${row#*:}
+    if [[ $type == dns ]]; then
+        parse_config_variables --dns-record "$data" || continue
+    else
+        parse_config_variables "$data"
+    fi
 
     # Check WEB domain
     if [ "$type" = 'web.conf' ]; then
@@ -223,26 +233,25 @@ for row in $search; do
     if [ ! -z "$result" ]; then
         type=$(echo $type|cut -f1 -d \.)
         str="ID='$i' USER='$user' TYPE='$type' KEY='$key'"
-        str="$str RESULT='$result' ALIAS='$dom_alias'"
+        str="$str RESULT='${result//\'/%quote%}' ALIAS='${dom_alias//\'/%quote%}'"
         str="$str LINK='$object_link' PARENT='$object_parent'"
         str="$str SUSPENDED='$suspended' TIME='$object_time'"
         str="$str DATE='$object_date'"
-        echo $str >> $conf
+        printf '%s\n' "$str" >> "$conf"
     fi
 done
 
 IFS=$OLD_IFS
 
-# Defining fileds to select
-fields='$ID $USER $TYPE $KEY $RESULT $ALIAS $LINK $PARENT $SUSPENDED $TIME'
-fields="$fields \$DATE"
+# Defining fields to select
+fields=(ID USER TYPE KEY RESULT ALIAS LINK PARENT SUSPENDED TIME DATE)
 
 # Listing domains
 case $format in
     json)   json_list_search ;;
-    plain)  nohead=1; shell_list_search ;;
-    shell)  fields='$USER~$TYPE~$KEY~$RESULT~$ALIAS';
-            shell_list |column -t -s '~' ;;
+    plain)  shell_list_search ' ' ;;
+    shell)  fields=(USER TYPE KEY RESULT ALIAS)
+            shell_list_search '~' | column -t -s '~' ;;
     *)      check_args '2' '0' 'USER OBJECT [FORMAT]'
 esac
 

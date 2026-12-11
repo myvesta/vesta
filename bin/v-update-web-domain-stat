@@ -52,8 +52,9 @@ fi
 
 # Checking statistics directory
 dir="$HOMEDIR/$user/web/$domain/stats"
+is_dir_symlink "$dir"
 if [ ! -e "$dir" ]; then
-    mkdir -p $dir
+    mkdir -p "$dir"
 fi
 
 # Defining functions
@@ -108,29 +109,31 @@ build_awstats() {
         $dir/index.html
 
     # Creating navigation page
-    months=$(find $dir -type d | sed -e "s%$dir/%%g" -e "s%$dir%%g" |\
-        grep -v icon | sort -r )
-    for link in $months; do
-        year=$(echo $link |cut -f 1 -d \-)
-        month=$(echo $link |cut -f 2 -d \-| sed -e "s/^0//")
-        case "$month" in
-            1) month='January';;
-            2) month='February';;
-            3) month='March';;
-            4) month='April';;
-            5) month='May';;
-            6) month='June';;
-            7) month='July';;
-            8) month='August';;
-            9) month='September';;
-            10) month='October';;
-            11) month='November';;
-            12) month='December';;
+    local link year month_name line select_m=''
+    while IFS= read -r link; do
+        year=${link%-*}
+        case "${link#*-}" in
+            01) month_name='January';;
+            02) month_name='February';;
+            03) month_name='March';;
+            04) month_name='April';;
+            05) month_name='May';;
+            06) month_name='June';;
+            07) month_name='July';;
+            08) month_name='August';;
+            09) month_name='September';;
+            10) month_name='October';;
+            11) month_name='November';;
+            12) month_name='December';;
         esac
-        select_m="$select_m<option value=$link>$month $year<\/option>\n"
-    done
-    cat $WEBTPL/awstats/nav.tpl | sed "s/%select_month%/$select_m/" >\
-        $dir/nav.html
+        select_m+="<option value=$link>$month_name $year</option>"$'\n'
+    done < <(LC_ALL=C find "$dir" -mindepth 1 -maxdepth 1 -type d \
+        -regextype posix-extended -regex '.*/[0-9]{4}-(0[1-9]|1[0-2])' \
+        -printf '%f\n' | LC_ALL=C sort -r)
+
+    while IFS= read -r line || [ -n "$line" ]; do
+        printf '%s\n' "${line/\%select_month%/$select_m}"
+    done < "$WEBTPL/awstats/nav.tpl" > "$dir/nav.html"
 }
 
 # Switching on statistics type

@@ -4,6 +4,7 @@ myvesta_main_sh_loaded=1
 export myvesta_main_sh_loaded
 
 # Internal variables
+export VESTA="${VESTA:-/usr/local/vesta}"
 HOMEDIR='/home'
 BACKUP='/backup'
 BACKUP_GZIP=9
@@ -50,7 +51,8 @@ source /usr/local/vesta/func/error.sh
 # Event string for logger
 for ((I=1; I <= $# ; I++)); do
     if [[ "$HIDE" != $I ]]; then
-        ARGUMENTS="$ARGUMENTS '$(eval echo \$${I})'"
+        # Keep carriage returns and newlines from splitting the log entry.
+        ARGUMENTS="$ARGUMENTS '${!I//[$'\r\n']/ }'"
     else
         ARGUMENTS="$ARGUMENTS '******'"
     fi
@@ -288,23 +290,34 @@ is_object_unsuspended() {
     fi
 }
 
+# Validate a field name before indirect expansion or substitution.
+validate_object_field() {
+    if [[ ! $1 =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
+        check_result "$E_INVALID" "Invalid object field [$1]"
+    fi
+}
+
 # Check if object value is empty
 is_object_value_empty() {
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
     str=$(grep "$2='$3'" $USER_DATA/$1.conf)
-    eval $str
-    eval value=$4
+    parse_config_variables "$str"
+    value=${!_object_field-}
     if [ ! -z "$value" ] && [ "$value" != 'no' ]; then
-        check_result $E_EXISTS "${4//$}=$value is already exists"
+        check_result $E_EXISTS "$_object_field=$value is already exists"
     fi
 }
 
 # Check if object value is empty
 is_object_value_exist() {
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
     str=$(grep "$2='$3'" $USER_DATA/$1.conf)
-    eval $str
-    eval value=$4
+    parse_config_variables "$str"
+    value=${!_object_field-}
     if [ -z "$value" ] || [ "$value" = 'no' ]; then
-        check_result $E_NOTEXIST "${4//$}=$value doesn't exist"
+        check_result $E_NOTEXIST "$_object_field=$value doesn't exist"
     fi
 }
 
@@ -349,53 +362,62 @@ if_dir_exists() {
 
 # Get object value
 get_object_value() {
-    object=$(grep "$2='$3'" $USER_DATA/$1.conf)
-    eval "$object"
-    eval echo $4
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
+    object=$(grep "$2='$3'" "$USER_DATA/$1.conf")
+    parse_config_variables "$object"
+    printf '%s\n' "${!_object_field-}"
 }
 
 # Update object value
 update_object_value() {
-    row=$(grep -nF "$2='$3'" $USER_DATA/$1.conf)
+    local _object_field=${4#\$}
+    validate_object_field "$_object_field"
+    row=$(grep -nF "$2='$3'" "$USER_DATA/$1.conf")
     lnr=$(echo $row | cut -f 1 -d ':')
     object=$(echo $row | sed "s/^$lnr://")
-    eval "$object"
-    eval old="$4"
-    old=$(echo "$old" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
-    new=$(echo "$5" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
-    sed -i "$lnr s/${4//$/}='${old//\*/\\*}'/${4//$/}='${new//\*/\\*}'/g" \
-        $USER_DATA/$1.conf
+    parse_config_variables "$object"
+    old=${!_object_field-}
+    old=$(printf '%s\n' "$old" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
+    new=$(printf '%s\n' "$5" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
+    sed -i "$lnr s/$_object_field='${old//\*/\\*}'/$_object_field='${new//\*/\\*}'/g" \
+        "$USER_DATA/$1.conf"
 }
 
 # Add object key
 add_object_key() {
-    row=$(grep -n "$2='$3'" $USER_DATA/$1.conf)
+    validate_object_field "$4"
+    validate_object_field "$5"
+    row=$(grep -n "$2='$3'" "$USER_DATA/$1.conf")
     lnr=$(echo $row | cut -f 1 -d ':')
     object=$(echo $row | sed "s/^$lnr://")
-    if [ -z "$(echo $object |grep $4=)" ]; then
-        eval old="$4"
-        sed -i "$lnr s/$5='/$4='' $5='/" $USER_DATA/$1.conf
+    if ! grep -qF -- "$4=" <<< "$object"; then
+        sed -i "$lnr s/$5='/$4='' $5='/" "$USER_DATA/$1.conf"
     fi
 }
 
 # Search objects
 search_objects() {
+    local _object_field=$4
+    validate_object_field "$_object_field"
     OLD_IFS="$IFS"
     IFS=$'\n'
-    for line in $(grep $2=\'$3\' $USER_DATA/$1.conf); do
-        eval $line
-        eval echo \$$4
+    for line in $(grep "$2='$3'" "$USER_DATA/$1.conf"); do
+        parse_config_variables "$line"
+        printf '%s\n' "${!_object_field-}"
     done
     IFS="$OLD_IFS"
 }
 
 # List objects
 list_objects() {
+    local _object_field=$2
+    validate_object_field "$_object_field"
     OLD_IFS="$IFS"
     IFS=$'\n'
-    for line in $(cat $USER_DATA/$1.conf); do
-        eval $line
-        eval echo \$$2
+    for line in $(cat "$USER_DATA/$1.conf"); do
+        parse_config_variables "$line"
+        printf '%s\n' "${!_object_field-}"
     done
     IFS="$OLD_IFS"
 }
@@ -946,9 +968,13 @@ is_no_new_line_format() {
 
 # Format validation controller
 is_format_valid() {
-    for arg_name in $*; do
-        eval arg=\$$arg_name
-        if [ !  -z "$arg" ]; then
+    local arg_name arg
+    for arg_name in "$@"; do
+        if [[ ! $arg_name =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
+            check_result "$E_INVALID" "Invalid argument name [$arg_name]"
+        fi
+        arg=${!arg_name-}
+        if [ -n "$arg" ]; then
             case $arg_name in
                 account)        is_user_format_valid "$arg" "$arg_name";;
                 action)         is_fw_action_format_valid "$arg";;
@@ -1352,83 +1378,130 @@ check_if_service_is_enabled_with_alternate_name() {
     fi
 }
 
-# Parsing config variables with key='value' and key="value" pairs and setting them as variables, without using Perl.
-# Inspired by HestiaCP function and improved
-parse_object_kv_list_non_eval() {
-    # Let's combine all the parameters into one string, replace the new lines with a space
-    local str="${*//$'\n'/ }"
-    str=${str//\\\'/---QUOTE---}
-    str=${str//\\\"/---DQUOTE---}
-    local backup_str=$str
-
-    local key val match i length length_val prefix position cut
-    i=0
-    # Searching for key='value' blocks
-    # Loop until we find the next key='value'
-    while [[ $str =~ ([A-Za-z][[:alnum:]_]*)=\'([^\']*)\' ]]; do
-        key="${BASH_REMATCH[1]}"
-        val="${BASH_REMATCH[2]}"
-        match="${BASH_REMATCH[0]}"
-        length=${#match}
-        length_val=${#match}
-
-        # Key validation: alphanumeric, length 2–66 (key must start and end with a letter/number)
-        if ! [[ "$key" =~ ^[[:alnum:]][_[:alnum:]]{0,64}[[:alnum:]]$ ]]; then
-            check_result "$E_INVALID" "Invalid key format [$key]"
+# Read a DNS record, including literal apostrophes from older writers.
+parse_dns_record() {
+    local rest=$1 key value seen=' ' prefix="^([A-Z]+)='" boundary="^ +[A-Z]+='"
+    local tail_fields="SUSPENDED='(yes|no)' +TIME='[0-9:]+' +DATE='[0-9-]+'$"
+    local value_with_ttl="^(.*)' +TTL='[0-9]+' +$tail_fields"
+    local value_without_ttl="^(.*)' +$tail_fields"
+    ID= RECORD= TYPE= PRIORITY= VALUE= SUSPENDED= TIME= DATE= DNS_RECORD_TTL=
+    [[ $rest != *[[:cntrl:]]* ]] || return 1
+    while [[ -n $rest ]]; do
+        [[ $rest =~ $prefix ]] || return 1
+        key=${BASH_REMATCH[1]} value=''
+        rest=${rest:${#BASH_REMATCH[0]}}
+        # The standard record suffix identifies the end of a legacy VALUE.
+        if [[ $key == VALUE ]] && { [[ $rest =~ $value_with_ttl ]] || [[ $rest =~ $value_without_ttl ]]; }; then
+            value=${BASH_REMATCH[1]}
+            rest=${rest:${#value}}
         fi
-
-        # Declaring a global variable
-        val=${val/---QUOTE---/\\\'}
-        val=${val/---DQUOTE---/\\\"}
-        declare -g "$key"="$val"
-
-        # Let's remove the processed part from str to continue
-        prefix=${str%%"$key="*}
-        position=${#prefix}
-        cut=$((position + 1 + length_val))
-        str=${str:cut}
-        ((i++))
-        if [ $i -eq 100 ]; then
-            check_result "$E_INVALID" "Potentially conf-parsing infinite loop detected"
-        fi
+        while :; do
+            [[ $rest == *\'* ]] || return 1
+            value+=${rest%%\'*}
+            rest=${rest#*\'}
+            if [[ -z $rest ]]; then break; fi
+            if [[ $rest =~ $boundary ]]; then
+                rest=${rest#"${rest%%[! ]*}"}
+                break
+            fi
+            # Older writers allowed a literal apostrophe inside VALUE.
+            [[ $key == VALUE ]] || return 1
+            value+="'"
+        done
+        [[ $seen != *" $key "* ]] || return 1
+        seen+="$key "
+        case $key in
+            ID|RECORD|TYPE|PRIORITY|VALUE|SUSPENDED|TIME|DATE) printf -v "$key" '%s' "$value" ;;
+            TTL) DNS_RECORD_TTL=$value ;;
+            *) return 1 ;;
+        esac
     done
+    for key in ID RECORD TYPE PRIORITY VALUE SUSPENDED TIME DATE; do
+        [[ $seen == *" $key "* ]] || return 1
+    done
+    [[ $ID =~ ^[0-9]+$ && $PRIORITY =~ ^[0-9]*$ && ( $SUSPENDED == yes || $SUSPENDED == no ) &&
+       ( $seen != *' TTL '* || $DNS_RECORD_TTL =~ ^[0-9]+$ ) ]] || return 1
+    [[ $RECORD =~ ^[[:alnum:]_@*.-]+$ && $TYPE =~ ^(A|AAAA|NS|CNAME|MX|TXT|SRV|DNSKEY|KEY|IPSECKEY|PTR|SPF|TLSA|CAA)$ &&
+       $TIME =~ ^[0-9:]+$ && $DATE =~ ^[0-9-]+$ ]]
+}
 
-    # Terminate function if we don't expect strings with double apostrophes
-    if [ -z "$PARSE_DOUBLE_QUOTES_VAR" ]; then
-        return;
+write_dns_record() {
+    printf "ID='%s' RECORD='%s' TYPE='%s' PRIORITY='%s' VALUE='%s' " \
+        "$ID" "$RECORD" "$TYPE" "$PRIORITY" "${VALUE//\'/%quote%}" || return 1
+    if [[ -n $DNS_RECORD_TTL ]]; then
+        printf "TTL='%s' " "$DNS_RECORD_TTL" || return 1
+    fi
+    printf "SUSPENDED='%s' TIME='%s' DATE='%s'\n" "$SUSPENDED" "$TIME" "$DATE"
+}
+
+# Read literal config assignments in order. Double quotes are opt-in.
+parse_config_variables() {
+    if [[ $1 == --dns-record ]]; then
+        parse_dns_record "$2"
+        return $?
     fi
 
-    # Searching for key="value" blocks
-    str=$backup_str
-    i=0
-    # Loop until we find the next key="value"
-    while [[ $str =~ ([A-Za-z][[:alnum:]_]*)=\"([^\"]*)\" ]]; do
-        key="${BASH_REMATCH[1]}"
-        val="${BASH_REMATCH[2]}"
-        match="${BASH_REMATCH[0]}"
-        length=${#match}
-        length_val=${#match}
+    local str="$*" key val part
+    local separators='^[[:space:];]+'
+    local assignment='^([A-Za-z][[:alnum:]_]*)='
+    local plain="^[^[:space:];'\"\\\\]+"
+    # Vesta also accepts backslash-escaped quotes inside quoted fields.
+    local single_quoted="^'(([^']|\\\\')*)'"
+    local double_quoted='^"(([^"]|\\")*)"'
 
-        # Key validation: alphanumeric, length 2–66 (key must start and end with a letter/number)
-        if ! [[ "$key" =~ ^[[:alnum:]][_[:alnum:]]{0,64}[[:alnum:]]$ ]]; then
+    while [[ -n $str ]]; do
+        if [[ $str =~ $separators ]]; then
+            str=${str:${#BASH_REMATCH[0]}}
+            continue
+        fi
+        if [[ $str == '#'* ]]; then
+            [[ $str == *$'\n'* ]] || break
+            str=${str#*$'\n'}
+            continue
+        fi
+
+        key=
+        val=
+        if [[ $str =~ $assignment ]]; then
+            key=${BASH_REMATCH[1]}
+            str=${str:${#BASH_REMATCH[0]}}
+        fi
+
+        # Consume a whole word, including quoted text inside it, so that an
+        # assignment-looking substring in a value cannot become a new key.
+        while [[ -n $str && ! $str =~ $separators ]]; do
+            case $str in
+                \'*)
+                    [[ $str =~ $single_quoted ]] || return 0
+                    part=${BASH_REMATCH[0]}
+                    val+=${BASH_REMATCH[1]//$'\n'/ }
+                    ;;
+                \"*)
+                    [[ $str =~ $double_quoted ]] || return 0
+                    part=${BASH_REMATCH[0]}
+                    val+=${BASH_REMATCH[1]//$'\n'/ }
+                    [[ -n $PARSE_DOUBLE_QUOTES_VAR ]] || key=
+                    ;;
+                \\*)
+                    part=${str:0:2}
+                    [[ $part == $'\\\n' ]] || val+=${part:1}
+                    ;;
+                *)
+                    [[ $str =~ $plain ]] || return 1
+                    part=${BASH_REMATCH[0]}
+                    val+=$part
+                    ;;
+            esac
+            str=${str:${#part}}
+        done
+
+        [[ -n $key ]] || continue
+        if ! [[ $key =~ ^[[:alnum:]][_[:alnum:]]{0,64}[[:alnum:]]$ ]]; then
             check_result "$E_INVALID" "Invalid key format [$key]"
         fi
-
-        # Declaring a global variable
-        val=${val/---QUOTE---/\\\'}
-        val=${val/---DQUOTE---/\\\"}
-        declare -g "$key"="$val"
-
-        # Let's remove the processed part from str to continue
-        prefix=${str%%"$key="*}
-        position=${#prefix}
-        cut=$((position + 1 + length_val))
-        str=${str:cut}
-        ((i++))
-        if [ $i -eq 100 ]; then
-            check_result "$E_INVALID" "Potentially conf-parsing infinite loop detected"
-        fi
+        declare -g "$key=$val"
     done
+    return 0
 }
 
 # Return OK (0) if domain is unsupended

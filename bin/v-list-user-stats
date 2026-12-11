@@ -14,7 +14,7 @@ user=$1
 format=${2-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -22,8 +22,8 @@ json_list() {
     i=1
     objects=$(grep DATE $USER_DATA/stats.log |wc -l)
     echo "{"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -n '    "'$DATE'": {
         "TIME": "'$TIME'",
         "PACKAGE": "'$PACKAGE'",
@@ -63,8 +63,8 @@ shell_list() {
     IFS=$'\n'
     echo "DATE   WEB   DNS   MAIL   DB   BACKUPS   IP   DISK   BW"
     echo "----   ---   ---   ----   --   -------   --   ----   --"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         if [ -z "$U_USERS" ]; then
             U_USERS=1
         fi
@@ -77,8 +77,8 @@ shell_list() {
 # PLAIN list function
 plain_list() {
     IFS=$'\n'
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -ne "$DATE\t$TIME\t$PACKAGE\t$IP_OWNED\t$DISK_QUOTA\t$U_DISK\t"
         echo -ne "$U_DISK_DIRS\t$U_DISK_WEB\t$U_DISK_MAIL\t$U_DISK_DB\t"
         echo -ne "$BANDWIDTH\t$U_BANDWIDTH\t$U_WEB_DOMAINS\t$U_WEB_SSL\t"
@@ -98,8 +98,8 @@ csv_list() {
     echo -n "U_MAIL_DOMAINS,U_MAIL_DKIM,U_MAIL_ACCOUNTS,"
     echo "U_DATABASES,U_CRON_JOBS,U_BACKUPS"
 
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -n "$DATE,$TIME,$PACKAGE,$IP_OWNED,$DISK_QUOTA,$U_DISK,"
         echo -n "$U_DISK_DIRS,$U_DISK_WEB,$U_DISK_MAIL,$U_DISK_DB,"
         echo -n "$BANDWIDTH,$U_BANDWIDTH,$U_WEB_DOMAINS,$U_WEB_SSL,"

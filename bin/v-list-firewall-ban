@@ -13,7 +13,7 @@
 format=${1-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 BANLIST_FILE=$VESTA/data/firewall/banlist.conf
 release=$(/usr/local/vesta/bin/v-get-debian-version)
@@ -29,8 +29,8 @@ json_list() {
     i=1
     objects=$(grep IP $BANLIST_FILE |wc -l)
     echo "{"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -n '    "'$IP'": {
         "IP": "'$IP'",
         "CHAIN": "'$CHAIN'",
@@ -52,8 +52,8 @@ shell_list() {
     IFS=$'\n'
     echo "IP   CHAIN   TIME   DATE"
     echo "--   -----   ----   ----"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo "$IP $CHAIN $TIME $DATE"
     done < <(cat $BANLIST_FILE)
 }
@@ -61,8 +61,8 @@ shell_list() {
 # PLAIN list function
 plain_list() {
     IFS=$'\n'
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -e "$IP\t$CHAIN\t$TIME\t$DATE"
     done < <(cat $BANLIST_FILE)
 }
@@ -71,8 +71,8 @@ plain_list() {
 csv_list() {
     IFS=$'\n'
     echo "IP,CHAIN,TIME,DATE"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo "$IP,$CHAIN,$TIME,$DATE"
     done < <(cat $BANLIST_FILE)
 }

@@ -43,7 +43,7 @@ sed -i "/RULE='$rule' /d" $VESTA/data/firewall/rules.conf
 $BIN/v-update-firewall
 
 if [ "$WEB_SYSTEM" == 'nginx' ] || [ "$PROXY_SYSTEM" == 'nginx' ]; then
-    parse_object_kv_list_non_eval "$oldvalues"
+    parse_config_variables "$oldvalues"
     if [ "$PORT" == "80,443" ] && [ "$ACTION" == "DROP" ]; then
         sed -i "\#$IP#d" /etc/nginx/conf.d/block-firewall.conf
         systemctl restart nginx

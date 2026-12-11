@@ -13,7 +13,7 @@ TYPE=$1
 
 # Includes
 source /etc/profile
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 
@@ -30,7 +30,7 @@ else
     cmd="v-add-vesta-softaculous"
     check_cron=$(grep "$cmd" $VESTA/data/users/admin/cron.conf 2> /dev/null)
     if [ ! -z "$check_cron" ]; then
-        eval $check_cron
+        parse_config_variables "$check_cron"
         $BIN/v-delete-cron-job admin $JOB
     fi
 fi

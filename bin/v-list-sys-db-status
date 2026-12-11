@@ -13,7 +13,7 @@
 #format=${1-shell}
 
 # Includes
-#source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 #----------------------------------------------------------#
@@ -35,7 +35,7 @@ for db in $(echo $DB_SYSTEM| tr ',' '\n'); do
 
         # Checking server status
         for host_str in $(cat $VESTA/conf/$db.conf); do
-            eval $host_str
+            parse_config_variables "$host_str"
 
             # Checking MySQL
             if [ "$db" = 'mysql' ]; then

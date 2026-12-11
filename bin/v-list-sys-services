@@ -13,7 +13,7 @@
 format=${1-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 export PATH=$PATH:/sbin
@@ -26,8 +26,8 @@ json_list() {
     i=1
     objects=$(echo -e "$data" |grep NAME |wc -l)
     echo "{"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -n '    "'$NAME'": {
         "SYSTEM": "'$SYSTEM'",
         "STATE": "'$STATE'",
@@ -50,8 +50,8 @@ shell_list() {
     IFS=$'\n'
     echo "NAME   STATE   CPU   MEM   UPTIME"
     echo "----   -----   ---   ---   ------"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         if [ "$STATE" = "stopped" ]; then
             STATE='off'
         fi
@@ -62,8 +62,8 @@ shell_list() {
 # PLAIN list function
 plain_list() {
     IFS=$'\n'
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo -e "$NAME\t$SYSTEM\t$STATE\t$CPU\t$MEM\t$RTIME"
     done < <(echo -e "$data" |grep NAME)
 }
@@ -72,8 +72,8 @@ plain_list() {
 csv_list() {
     IFS=$'\n'
     echo "NAME,SYSTEM,STATE,CPU,MEM,RTIME"
-    while read str; do
-        eval $str
+    while IFS= read -r str; do
+        parse_config_variables "$str"
         echo "$NAME,\"$SYSTEM\",$STATE,$CPU,$MEM,$RTIME"
     done < <(echo -e "$data" |grep NAME)
 }

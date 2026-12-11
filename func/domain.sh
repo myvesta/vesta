@@ -527,60 +527,19 @@ parse_dns_domain() {
        ( $SUSPENDED == yes || $SUSPENDED == no ) ]]
 }
 
-parse_dns_record() {
-    local rest=$1 key value seen=' ' prefix="^([A-Z]+)='" boundary="^ +[A-Z]+='"
-    ID= RECORD= TYPE= PRIORITY= VALUE= SUSPENDED= TIME= DATE= DNS_RECORD_TTL=
-    [[ $rest != *[[:cntrl:]]* ]] || return 1
-    while [[ -n $rest ]]; do
-        [[ $rest =~ $prefix ]] || return 1
-        key=${BASH_REMATCH[1]} value=''
-        rest=${rest:${#BASH_REMATCH[0]}}
-        while :; do
-            [[ $rest == *\'* ]] || return 1
-            value+=${rest%%\'*}
-            rest=${rest#*\'}
-            if [[ -z $rest ]]; then break; fi
-            if [[ $rest =~ $boundary ]]; then
-                rest=${rest#"${rest%%[! ]*}"}
-                break
-            fi
-            # Older writers allowed a literal apostrophe inside VALUE.
-            [[ $key == VALUE ]] || return 1
-            value+="'"
-        done
-        [[ $seen != *" $key "* ]] || return 1
-        seen+="$key "
-        case $key in
-            ID|RECORD|TYPE|PRIORITY|VALUE|SUSPENDED|TIME|DATE) printf -v "$key" '%s' "$value" ;;
-            TTL) DNS_RECORD_TTL=$value ;;
-            *) return 1 ;;
-        esac
-    done
-    for key in ID RECORD TYPE PRIORITY VALUE SUSPENDED TIME DATE; do
-        [[ $seen == *" $key "* ]] || return 1
-    done
-    [[ $ID =~ ^[0-9]+$ && $PRIORITY =~ ^[0-9]*$ && ( $SUSPENDED == yes || $SUSPENDED == no ) &&
-       ( $seen != *' TTL '* || $DNS_RECORD_TTL =~ ^[0-9]+$ ) ]] || return 1
-    [[ $RECORD =~ ^[[:alnum:]_@*.-]+$ && $TYPE =~ ^(A|AAAA|NS|CNAME|MX|TXT|SRV|DNSKEY|KEY|IPSECKEY|PTR|SPF|TLSA|CAA)$ &&
-       $TIME =~ ^[0-9:]+$ && $DATE =~ ^[0-9-]+$ ]]
-}
-
 # Write only validated fields. Encode literal apostrophes as panel writers do.
 restore_dns_records() {
     local line ID RECORD TYPE PRIORITY VALUE SUSPENDED TIME DATE DNS_RECORD_TTL
     while IFS= read -r line || [[ -n $line ]]; do
         parse_dns_record "$line" || return 1
-        printf "ID='%s' RECORD='%s' TYPE='%s' PRIORITY='%s' VALUE='%s' " \
-            "$ID" "$RECORD" "$TYPE" "$PRIORITY" "${VALUE//\'/%quote%}" || return 1
-        if [[ -n $DNS_RECORD_TTL ]]; then printf "TTL='%s' " "$DNS_RECORD_TTL" || return 1; fi
-        printf "SUSPENDED='%s' TIME='%s' DATE='%s'\n" "$SUSPENDED" "$TIME" "$DATE" || return 1
+        write_dns_record || return 1
     done
 }
 
 # Update domain zone
 update_domain_zone() {
     domain_param=$(grep "DOMAIN='$domain'" $USER_DATA/dns.conf)
-    eval $domain_param
+    parse_config_variables "$domain_param"
     SOA=$(idn --quiet -a -t "$SOA")
     if [ -z "$SERIAL" ]; then
         SERIAL=$(date +'%Y%m%d01')
@@ -674,10 +633,25 @@ sort_dns_records() {
     mv -f $conf.tmp $conf
 }
 
+# Replace one record after the complete sorted file has been written.
+replace_dns_record() {
+    local conf="$USER_DATA/dns/$domain.conf" tmp
+    tmp=$(mktemp "$conf.XXXXXX") || return 1
+    if (
+        set -o pipefail
+        { awk -v prefix="ID='$ID'" 'index($0, prefix) != 1' "$conf" && write_dns_record; } |
+            sort -n -k 2 -t \' > "$tmp"
+    ) && chmod --reference="$conf" "$tmp" && mv -f -- "$tmp" "$conf"; then
+        return 0
+    fi
+    rm -f -- "$tmp"
+    return 1
+}
+
 # Check if this is a last record
 is_dns_record_critical() {
-    str=$(grep "ID='$id'" $USER_DATA/dns/$domain.conf)
-    eval $str
+    str=$(grep "^ID='$id'" "$USER_DATA/dns/$domain.conf")
+    parse_config_variables --dns-record "$str" || check_result "$E_PARSING" "Invalid DNS record"
     if [ "$TYPE" = 'A' ] || [ "$TYPE" = 'NS' ]; then
         records=$(grep "TYPE='$TYPE'" $USER_DATA/dns/$domain.conf| wc -l)
         if [ $records -le 1 ]; then
@@ -785,7 +759,7 @@ is_domain_new() {
 
 # Get domain variables
 get_domain_values() {
-    eval $(grep "DOMAIN='$domain'" $USER_DATA/$1.conf)
+    parse_config_variables "$(grep "DOMAIN='$domain'" $USER_DATA/$1.conf)"
 }
 
 # Ensure that pool.d folders are not empty

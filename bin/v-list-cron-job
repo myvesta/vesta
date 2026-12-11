@@ -15,7 +15,7 @@ job=$2
 format=${3-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -84,7 +84,7 @@ if [ -z "$cron_line" ]; then
 fi
 
 # Parsing cron job
-eval $cron_line
+parse_config_variables "$cron_line"
 
 # Replacing quoted and backslahed text
 CMD=$(echo "$CMD" |sed -e 's/"/\\"/g' -e "s/%quote%/'/g")

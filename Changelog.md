@@ -1,11 +1,14 @@
-Version 0.9.9-0-23 - 0.9.9-0-24 [2026-12-02 - 2026-12-06]
+Version 0.9.9-0-23 - 0.9.9-0-25 [2026-12-02 - 2026-12-10]
 ==================================================
+* Security improvement: Swapping 'eval' with 'parse_config_variables' function
 * Security fix for PHP-FPM sockets permissions (reported by: Tadas Ž. - https://github.com/ootada )
 * Security fix for FileManager Uploader (patched by Luka Paunović DCX Web Hosting)
 * Security fix for DNS TXT record (reported by kta1kri https://github.com/kta1kri - patched by Luka Paunović DCX Web Hosting)
 * Security fix for CronJob entry (patched by Luka Paunović DCX Web Hosting)
 * Security fix for v-fix-website-permissions: php_chmod override file is spliced unquoted into a root find -exec (reported by: ozgun kultekin, wakefield)
 * Security fix for: Lock WordPress chowns through a symlink in the user's web root (reported by: ozgun kultekin, wakefield)
+* Security fix for: Favourites star (v-add-user-favourites) lets a panel user run commands as root (reported by ozgun kultekin, wakefield and kta1kri https://github.com/kta1kri )
+* Security fix for: Directory names in the user's own stats folder become GNU sed commands run as root (reported by: ozgun kultekin, wakefield)
 
 Version 0.9.9-0-22 [2026-11-06]
 ==================================================
@@ -125,8 +128,8 @@ Version 0.9.9-0-13 [2025-08-15]
 * Introducing a new command: v-clear-fail2ban
 * Introducing a new command: v-get-dns-config (to print zone file in bind9 format)
 * Introducing a DISABLE_IP_CHECK as vesta.conf variable (if logged-in user is getting a new IPv4 address every minute)
-* Security: Introducing a parse_object_kv_list_non_eval() function in main.sh, to avoid the evil eval command
-* Security: Enhance package validation, in v-change-user-package 'eval' replaced with 'parse_object_kv_list_non_eval'
+* Security: Introducing a parse_config_variables() function in main.sh, to avoid the evil eval command
+* Security: Enhance package validation, in v-change-user-package 'eval' replaced with 'parse_config_variables'
 * Improvement: Replacing all WordPress scripts to use 'v-run-wp-cli' instead of 'wp'
 * Improvement: v-install-wordpress: Almost always use https
 * Improvement: Skip the prompt to continue during myVesta installation if the administrator has set all required variables  in the command line

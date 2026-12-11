@@ -152,7 +152,7 @@ exit
 - Always include `>/dev/null` for non-critical check_result calls
 
 ### Configuration Management
-- `source $USER_DATA/user.conf` is old way to load user configuration, don't use it anymore. Instead of that use `parse_object_kv_list_non_eval $(cat $USER_DATA/user.conf)`
+- `source $USER_DATA/user.conf` is old way to load user configuration, don't use it anymore. Instead of that use `parse_config_variables $(cat $USER_DATA/user.conf)`
 - Use `increase_user_value` and `decrease_user_value` for counters
 - Use `update_object_value` for updating specific object properties
 

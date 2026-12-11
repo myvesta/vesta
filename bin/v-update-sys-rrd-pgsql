@@ -13,7 +13,7 @@
 period=${1-daily}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/conf/vesta.conf
 
 
@@ -68,9 +68,7 @@ for host in $hosts; do
     if [ "$period" = 'daily' ]; then
         # Defining host credentials
         host_str=$(grep "HOST='$host'" $conf)
-        for key in $host_str; do
-            eval ${key%%=*}=${key#*=}
-        done
+        parse_config_variables "$host_str"
 
         export PGPASSWORD="$PASSWORD"
         sql="psql -h $HOST -U $USER -c"

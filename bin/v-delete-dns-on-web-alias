@@ -20,7 +20,7 @@ dom_alias_idn=$(idn -t --quiet -a "$dom_alias" )
 restart="$4"
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 source $VESTA/func/domain.sh
 source $VESTA/conf/vesta.conf
 
@@ -62,12 +62,12 @@ else
     root=$(echo "$dom_alias" | sed "s/^$sub.//" )
     if [ -e "$USER_DATA/dns/$root.conf" ]; then
         if [ "$sub" == '*' ]; then
-            rec=$(grep -w "RECORD='\*'" $USER_DATA/dns/$root.conf)
+            rec=$(grep -w "RECORD='\*'" "$USER_DATA/dns/$root.conf" | tail -n 1)
         else
-            rec=$(grep -w "RECORD='$sub'" $USER_DATA/dns/$root.conf)
+            rec=$(grep -w "RECORD='$sub'" "$USER_DATA/dns/$root.conf" | tail -n 1)
         fi
         if [ ! -z "$rec" ]; then
-            eval "$rec"
+            parse_config_variables --dns-record "$rec" || check_result "$E_PARSING" "Invalid DNS record"
             $BIN/v-delete-dns-record $user "$root" "$ID" $restart
         fi
     fi
