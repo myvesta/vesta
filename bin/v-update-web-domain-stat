@@ -52,9 +52,10 @@ fi
 
 # Checking statistics directory
 dir="$HOMEDIR/$user/web/$domain/stats"
-is_dir_symlink "$dir"
-if [ ! -e "$dir" ]; then
-    mkdir -p "$dir"
+check_web_directory "$dir" || check_result "$E_FORBIDEN" "Invalid statistics directory"
+if [[ ! -e "$dir" ]]; then
+    sudo -u "$user" -- mkdir -m 551 -- "$dir"
+    check_result $? "Cannot create statistics directory $dir" "$E_FORBIDEN"
 fi
 
 # Defining functions
@@ -136,14 +137,20 @@ build_awstats() {
     done < "$WEBTPL/awstats/nav.tpl" > "$dir/nav.html"
 }
 
-# Switching on statistics type
-case $STATS in
-    webalizer) build_webalizer ;;
-    awstats) build_awstats ;;
-esac
-
-# Chown
-chown -R $user:$(groups $user| cut -f 3 -d ' ') $dir
+# Generate reports and open their output files as the site owner.
+write_web_stats "$dir" "$(declare -f build_webalizer build_awstats)"'
+    dir=.
+    config=$1
+    domain=$2
+    domain_idn=$3
+    VESTA=$4
+    WEBTPL=$5
+    case $6 in
+        webalizer) build_webalizer ;;
+        awstats) build_awstats ;;
+    esac
+' "$config" "$domain" "$domain_idn" "$VESTA" "$WEBTPL" "$STATS"
+check_result $? "Cannot generate statistics for $domain" "$E_FORBIDEN"
 
 
 #----------------------------------------------------------#

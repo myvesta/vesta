@@ -55,6 +55,15 @@ release=$(/usr/local/vesta/bin/v-get-debian-version)
 salt=$(generate_password "$PW_MATRIX" "8")
 md5="{MD5}$($BIN/v-generate-password-hash md5 $salt <<<$password)"
 
+# Only assign ownership to a mailbox we created in the verified mail domain.
+# Keep the working directory pinned and never follow a replacement symlink.
+(
+    enter_mail_domain_directory "$domain" &&
+        mkdir -m 700 -- "$account" &&
+        chown -h -- "$user:mail" "$account"
+)
+check_result $? "Cannot create mailbox $account@$domain" "$E_FORBIDEN"
+
 # Adding account info into password file
 if [[ "$MAIL_SYSTEM" =~ exim ]]; then
     if [ "$quota" = 'unlimited' ]; then
@@ -70,11 +79,6 @@ if [[ "$MAIL_SYSTEM" =~ exim ]]; then
     echo $str >> $HOMEDIR/$user/conf/mail/$domain/passwd
     echo $userstr >> $HOMEDIR/$user/conf/mail/$domain/accounts
 fi
-
-# Create mail account folder (mailbox)
-mkdir $HOMEDIR/$user/mail/$domain/$account
-chown $user:mail $HOMEDIR/$user/mail/$domain/$account
-chmod 700 $HOMEDIR/$user/mail/$domain/$account
 
 #----------------------------------------------------------#
 #                       Vesta                              #

@@ -248,8 +248,7 @@ if [ ! -z "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
             cp $USER_DATA/ssl/$domain.* vesta/
         fi
 
-        # Changin dir to documentroot
-        cd $HOMEDIR/$user/web/$domain
+        web_dir="$HOMEDIR/$user/web/$domain"
 
         # Define exclude arguments
         exlusion=$(echo -e "$WEB" |tr ',' '\n' |grep "^$domain:")
@@ -264,7 +263,7 @@ if [ ! -z "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
                     xpath=(./$xpath)
                 fi
             
-                if [ -d "$xpath" ]; then
+                if sudo -u "$user" -- test -d "$web_dir/$xpath"; then
                     fargs+=(--exclude=$xpath/*)
                     echo "$(date "+%F %T") excluding directory $xpath"
                     msg="$msg\n$(date "+%F %T") excluding directory $xpath"
@@ -279,7 +278,15 @@ if [ ! -z "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 
         # Backup files
         if [ -z "$EMPTY" ]; then
-            tar --anchored -cpf- ${fargs[@]} --exclude={'./','../'} . |gzip -$BACKUP_GZIP - > $tmpdir/web/$domain/domain_data.tar.gz
+            (
+                enter_web_directory "$web_dir" || exit 1
+                set -o pipefail
+                sudo -u "$user" -- tar --anchored -cpf - "${fargs[@]}" \
+                    --exclude={'./','../'} . | gzip "-$BACKUP_GZIP" > "$tmpdir/web/$domain/domain_data.tar.gz"
+            ) || {
+                rm -rf -- "$tmpdir"
+                check_result "$E_FORBIDEN" "Cannot back up web directory $web_dir"
+            }
         else
             tar -cf $tmpdir/web/$domain/domain_data.tar -T /dev/null
             gzip $tmpdir/web/$domain/domain_data.tar
@@ -370,8 +377,8 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
         format_domain_idn
 
         # Backup exim config
+        cd "$tmpdir/mail/$domain/" || check_result "$E_NOTEXIST" "Missing mail backup directory"
         if [[ "$MAIL_SYSTEM" =~ exim ]]; then
-            cd $tmpdir/mail/$domain/
             cp $HOMEDIR/$user/conf/mail/$domain/* conf/
         fi
 
@@ -384,30 +391,35 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
         fi
 
         # Backup emails
-        cd $HOMEDIR/$user/mail/$domain_idn
-        accounts=()
-        for account in $(ls); do
-            exclusion=$(echo "$MAIL" |tr ',' '\n' |grep "$domain:")
-            exclusion=$(echo "$exclusion" |tr ':' '\n' |grep "^$account$")
+        (
+            enter_mail_domain_directory "$domain_idn" || exit 1
+            shopt -s nullglob
+            accounts=()
+            for account in *; do
+                exclusion=$(printf '%s\n' "$MAIL" | tr ',' '\n' | grep -F "$domain:")
+                exclusion=$(printf '%s\n' "$exclusion" | tr ':' '\n' | grep -Fx -- "$account")
 
-            # Checking exlusions
-            if [ -z "$exclusion" ] && [[ "$MAIL_SYSTEM" =~ exim ]]; then
-                accounts+=($account)
-            else
-                echo "$(date "+%F %T") excluding mail account $account" |\
-                    tee -a $BACKUP/$user.log
-            fi
-        done
+                if [[ -z "$exclusion" && "$MAIL_SYSTEM" =~ exim ]]; then
+                    accounts+=("$account")
+                else
+                    echo "$(date "+%F %T") excluding mail account $account" | \
+                        tee -a "$BACKUP/$user.log"
+                fi
+            done
 
-        # Compress archive
-        if [ ${#accounts[@]} -gt 0 ]; then
-            if [ -z "$EMPTY" ]; then
-                tar -cpf- ${accounts[@]} |gzip -$BACKUP_GZIP - > $tmpdir/mail/$domain/accounts.tar.gz
-            else
-                tar -cf $tmpdir/mail/$domain/accounts.tar -T /dev/null
-                gzip $tmpdir/mail/$domain/accounts.tar
+            if (( ${#accounts[@]} > 0 )); then
+                set -o pipefail
+                if [[ -z "$EMPTY" ]]; then
+                    sudo -u "$user" -- tar -cpf - -- "${accounts[@]}" | \
+                        gzip "-$BACKUP_GZIP" > "$tmpdir/mail/$domain/accounts.tar.gz"
+                else
+                    tar -cf - -T /dev/null | gzip > "$tmpdir/mail/$domain/accounts.tar.gz"
+                fi
             fi
-        fi
+        ) || {
+            rm -rf -- "$tmpdir"
+            check_result "$E_FORBIDEN" "Cannot back up mail directory $domain_idn"
+        }
     done
 
     # Print total

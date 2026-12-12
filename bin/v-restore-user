@@ -446,32 +446,27 @@ if [ "$web" != 'no' ] && [ ! -z "$WEB_SYSTEM" ]; then
         fi
 
         # Restoring web domain data
-        chown $user $tmpdir
-        chmod u+w $HOMEDIR/$user/web/$domain
-        chmod 0755 $tmpdir/web/$domain
-        sudo -u $user tar -xzpf $tmpdir/web/$domain/domain_data.tar.gz \
-            -C $HOMEDIR/$user/web/$domain/ --exclude=./logs/* \
-            2> $HOMEDIR/$user/web/$domain/restore_errors.log
-        if [ -e "$HOMEDIR/$user/web/$domain/restore_errors.log" ]; then
-            chown $user:$user $HOMEDIR/$user/web/$domain/restore_errors.log
-        fi
-        #if [ "$?" -ne 0 ]; then
-        #    rm -rf $tmpdir
-        #    error="can't unpack $domain data tarball"
-        #    echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        #    sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
-        #    check_result "$E_PARSING" "$error"
-        #fi
+        (
+            enter_web_directory "$HOMEDIR/$user/web/$domain" || exit 1
+            sudo -u "$user" -- bash -c '
+                chmod u+w . || exit 1
+                log=$(mktemp -- .restore_errors.XXXXXXXX) || exit 1
+                trap '\''rm -f -- "$log"'\'' EXIT
+                tar -xzpf - --exclude="./logs/*" 2> "$log"
+                status=$?
+                mv -fT -- "$log" restore_errors.log && exit "$status"
+            ' < "$tmpdir/web/$domain/domain_data.tar.gz" || exit 1
 
-        # Applying Fix for tar < 1.24
-        find $HOMEDIR/$user/web/$domain -type d \
-            -exec chown -h $user:$user {} \;
-
-        # Re-chowning files if uid differs
-        if [ "$old_uid" -ne "$new_uid" ]; then
-            find $HOMEDIR/$user/web/$domain/ -user $old_uid \
-                -exec chown -h $user:$user {} \;
-        fi
+            # Keep ownership repairs relative to the verified directory.
+            find -P . -type d -execdir chown -h -- "$user:$user" {} + || exit 1
+            if [ "$old_uid" -ne "$new_uid" ]; then
+                find -P . -user "$old_uid" -execdir chown -h -- "$user:$user" {} +
+            fi
+        ) || {
+            rm -rf -- "$tmpdir"
+            sed -i "/ $user /d" "$VESTA/data/queue/backup.pipe"
+            check_result "$E_PARSING" "Can't restore $domain web data. See restore_errors.log"
+        }
     
         # Restoring php-fpm pool.d conf files
         if [ -d "$tmpdir/web/$domain/php" ]; then

@@ -29,6 +29,30 @@ enter_web_directory() {
     fi
 }
 
+# The mail tree can also live on the panel's secondary mail disk.
+enter_mail_domain_directory() {
+    local directory="$HOMEDIR/$user/mail/$1"
+    cd -P -e -- "$directory" || return 1
+    if [[ "$PWD" != "$directory" && "$PWD" != "/hdd$directory" ]]; then
+        printf 'Error: refusing redirected mail directory %s\n' "$directory" >&2
+        return 1
+    fi
+}
+
+# Work in a verified stats directory and perform filesystem changes as its owner.
+write_web_stats() (
+    local directory=$1 script=$2
+    shift 2
+    enter_web_directory "$directory" || return 1
+    sudo -u "$user" -- bash -c '
+        exec 9< . && flock -w 10 9 || exit 1
+        if [[ ! -w . ]]; then
+            chmod u+w . || exit 1
+            trap "chmod u-w ." EXIT
+        fi
+    '"$script" bash "$@"
+)
+
 # Use a file descriptor for chmod, since a find result can be replaced before chmod runs.
 fix_web_modes() {
     local mode=$1

@@ -42,8 +42,12 @@ is_object_value_exist 'web' 'DOMAIN' "$domain" '$STATS_USER'
 #----------------------------------------------------------#
 
 # Defining statistic dir
-rm -f $HOMEDIR/$user/web/$domain/stats/.htpasswd
-rm -f $HOMEDIR/$user/web/$domain/stats/.htaccess
+stats_dir="$HOMEDIR/$user/web/$domain/stats"
+check_web_directory "$stats_dir" || check_result "$E_FORBIDEN" "Invalid statistics directory"
+if [[ -e "$stats_dir" ]]; then
+    write_web_stats "$stats_dir" 'rm -f -- .htpasswd .htaccess'
+    check_result $? "Cannot remove authentication files in $stats_dir" "$E_FORBIDEN"
+fi
 
 # Deleting nginx auth config
 if [ "$WEB_SYSTEM" = 'nginx' ]; then

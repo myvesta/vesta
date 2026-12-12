@@ -2261,7 +2261,7 @@ echo "FILEMANAGER_KEY='FREEFM'" >> $VESTA/conf/vesta.conf
 
 # Removing old PHP sessions files
 touch /var/spool/cron/crontabs/root
-echo "10 2 * * 6 sudo find /home/*/tmp/ -type f -mtime +5 -exec rm {} \;" >> /var/spool/cron/crontabs/root
+echo '10 2 * * 6 find -P /home/*/tmp -mindepth 1 -type f -mtime +5 -delete' >> /var/spool/cron/crontabs/root
 
 if [ -f "/root/.bash_profile" ]; then
     echo "=== Adding v-cd-www alias to root bash profile"
