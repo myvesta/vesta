@@ -1,5 +1,11 @@
 #!/bin/bash
 
+TEST_USER_FIRST_TXT='"AAA BBB"'
+TEST_USER_CHANGED_TXT='"AAA BBB CCC;"'
+TEST_USER_SECOND_TXT='"AAA BBB CCC DDD"'
+TEST_USER_CRON_SCHEDULE=('*' '*' '*' '*' '*')
+TEST_USER_CRON_COMMAND='echo "AAA" > test1.txt; echo '\''BBB'\'' > test2.txt;'
+
 fail_test() {
     printf 'Test failed: %s\n' "$1" >&2
     exit 1
@@ -71,15 +77,28 @@ check_user_password() {
         fail_test "The myVesta password check rejected the expected password for $1"
 }
 
-check_user_created() {
-    local username=$1 password=$2 email=$3
+check_user_profile() {
+    local username=$1 email=$2
     local config="$VESTA/data/users/$username/user.conf"
     check_account_home "$username" "$HOMEDIR/$username"
     check_config_record "$config" "FNAME='Test'"
     check_config_record "$config" "LNAME='Acc'"
     check_config_record "$config" "CONTACT='$email'"
     check_config_record "$config" "PACKAGE='default'"
-    check_user_password "$username" "$password"
+}
+
+check_user_created() {
+    check_user_profile "$1" "$3"
+    check_user_password "$1" "$2"
+}
+
+check_restored_user_profile() {
+    local username=$1 archive=$2 profile contact
+    profile=$(tar -xOf "$archive" ./vesta/user.conf) ||
+        fail_test "Could not read ./vesta/user.conf from $archive"
+    contact=$(awk -F "'" '$1 == "CONTACT=" { print $2 }' <<< "$profile")
+    [[ -n $contact ]] || fail_test "Expected a contact address in ./vesta/user.conf in $archive"
+    check_user_profile "$username" "$contact"
 }
 
 check_user_language() {
@@ -130,11 +149,28 @@ check_dns_and_mail_domains_created() {
 
 check_letsencrypt_installed() {
     local username=$1 domain=$2
+    local expected=${3:-"<h1>$domain</h1>"}
     check_config_record "$VESTA/data/users/$username/web.conf" \
         "DOMAIN='$domain'" "SSL='yes'" "LETSENCRYPT='yes'"
     check_web_ssl_files "$username" "$domain"
     check_file_exists "$HOMEDIR/$username/conf/web/ssl.$domain.ca"
-    check_https_content "$domain" "<h1>$domain</h1>"
+    check_https_content "$domain" "$expected"
+}
+
+check_restored_web_domain() {
+    local username=$1 domain=$2 archive=$3 settings
+    local member="./web/$domain/vesta/web.conf"
+    local expected='name="generator" content="WordPress '
+
+    settings=$(tar -xOf "$archive" "$member") || fail_test "Could not read $member from $archive"
+    check_directory_exists "$HOMEDIR/$username/web/$domain/public_html"
+    if [[ " $settings " == *" LETSENCRYPT='yes' "* ]]; then
+        check_letsencrypt_installed "$username" "$domain" "$expected"
+    else
+        check_config_record "$VESTA/data/users/$username/web.conf" "DOMAIN='$domain'" "SSL='yes'"
+        check_web_ssl_files "$username" "$domain"
+        check_https_content "$domain" "$expected" --insecure
+    fi
 }
 
 check_wp_config_created() {
@@ -233,6 +269,23 @@ check_web_favourite() {
                 fail_test "Expected $domain to be removed from the WEB favourites for $username"
             ;;
     esac
+}
+
+find_latest_user_backup() {
+    local username=$1 directory="${OVERRIDE_BACKUP_PATH:-/backup}" archive name newest=
+    local timestamp='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.tar$'
+
+    check_directory_exists "$directory"
+    for archive in "$directory/$username".*.tar; do
+        [[ -f $archive ]] || continue
+        name=${archive##*/}
+        [[ ${name#"$username."} =~ $timestamp ]] || continue
+        if [[ -z $newest || $archive -nt $newest ]]; then
+            newest=$archive
+        fi
+    done
+    [[ -n $newest ]] || fail_test "No backup archive found for $username in $directory"
+    printf '%s\n' "$newest"
 }
 
 check_user_backup() {

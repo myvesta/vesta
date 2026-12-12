@@ -14,6 +14,18 @@ Use a dedicated test account. The script deletes the named account at startup if
 
 The default run uses a self-signed certificate and passes `--SKIP_LE=1` to the WordPress installer. Pass `install-ssl` as the third argument to test Let's Encrypt issuance. Use a domain that can pass public ACME validation for both the domain itself and its `www` alias.
 
+### Test a restore
+
+Run `test-restore.sh` after `test-user.sh` has created a backup. Pass the same username and domain to both scripts. For a clean restore, delete the dedicated test account after the backup completes.
+
+```bash
+bash /usr/local/vesta/test/test-user.sh testacc testacc.example.test
+VESTA=/usr/local/vesta /usr/local/vesta/bin/v-delete-user testacc
+bash /usr/local/vesta/test/test-restore.sh testacc testacc.example.test
+```
+
+The restore test selects the newest local archive for the exact username by modification time. It uses `/backup` or the configured `OVERRIDE_BACKUP_PATH`. After restoring it verifies the account profile, language, HTTPS and TLS, WordPress and its database, FTP account, final DNS TXT records, mailbox, and installed cron job.
+
 ## Add checks
 
 1. Add the `v-*` command to `test-user.sh` and follow it immediately with `check_error "$?" 'v-command-name' </dev/null`. A CLI failure exits with the command's original status, even when the script runs in a terminal.
