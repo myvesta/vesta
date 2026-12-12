@@ -17,6 +17,8 @@ Paths under [web](../../web/) are relative to the panel document root. For a web
 
 **Add or edit.** Check the submitted action and session token, validate required fields and account rights, normalize the values for the command and quote each shell argument separately with `escapeshellarg`. Use fixed command names. Keep presentation escaping separate. For sensitive input use the command's supported private handoff and ensure cleanup. Reset the `exec` output buffer between commands. Pass the status and output to `check_return_code` where appropriate. Success and failure messages usually travel via `$_SESSION['ok_msg']` and `$_SESSION['error_msg']`. Render once and clear transient messages.
 
+The [web-domain editor](../../web/edit/web/index.php) skips FTP updates when an earlier save step has set an error, so the panel can display the diagnostic from `v-add-letsencrypt-domain`. Existing FTP rows are included in the form on every save. Check a row's command result only when its path or password actually changes.
+
 **API.** [web/api/index.php](../../web/api/index.php) handles its own host and authentication checks and maps `cmd` and `arg1` through `arg9` to a command. `returncode=yes` requests a numeric status. Otherwise this endpoint can return command output or `OK`. Check positional gaps, response format and the privileges of any proposed API operation. The session-based controller and AJAX flows have different contracts.
 
 ## File manager and uploads

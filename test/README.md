@@ -1,5 +1,7 @@
 # myVesta CLI integration tests
 
+Run `php test/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.
+
 `test-user.sh` runs a series of `v-*` commands on a myVesta development installation. After each command, it checks the result in the operating system, the panel configuration, or the affected service.
 
 ## Run the tests
