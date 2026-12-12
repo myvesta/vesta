@@ -19,6 +19,7 @@
   <li><a href="https://www.myvestacp.com/">Visit our homepage.</a></li>
   <li><a href="https://forum.myvestacp.com/">Check out our forum for discussions and support.</a></li>
   <li><a href="https://wiki.myvestacp.com/">For more information, take a look at our knowledge base.</a></li>
+  <li><a href="docs/knowledge/README.md">Developer guide and command catalog</a></li>
 </ul>
 
 <h1>Features of myVesta</h1>

@@ -1,0 +1,36 @@
+# Runtime layout and delivery
+
+[Knowledge index](README.md) · [Service map](services.md) · [Web hosting](hosting.md)
+
+## Two roots in one checkout
+
+Use `$VESTA` for the installation, normally `/usr/local/vesta`. In these notes `<user>` and `<domain>` are placeholders. The working tree contains both source and an illustration of a configured system.
+
+| Repository | Installed meaning |
+| --- | --- |
+| [bin](../../bin/), [func](../../func/), [web](../../web/) | `$VESTA/bin` commands, `$VESTA/func` shared functions, `$VESTA/web` control panel document root |
+| [example-of-linux-root-folder](../../example-of-linux-root-folder/) | Treat this directory as `/` for path lookup. Its `usr/local/vesta/` overlaps the source mapping above |
+| [Sample panel directories](../../example-of-linux-root-folder/usr/local/vesta/) | Runtime `conf/` and `data/` absent from the source root |
+| [Sample home layout](../../example-of-linux-root-folder/home/) | `/home/<user>/web/` and `mail/` contain hosted data. `conf/` contains per-user service configuration. `tmp/` holds working data |
+| [Sample system configuration](../../example-of-linux-root-folder/etc/) | System services read `/etc/` configuration, including references to generated files in home directories |
+| [Sample variable data](../../example-of-linux-root-folder/var/) | Service data under `/var/`. Actual logs, spools and installed applications depend on the system |
+| [install](../../install/), [src](../../src/), [upd](../../upd/), [test](../../test/) | Installation, distribution, maintenance and development sources. Check the package manifest or deployment before assuming these are installed |
+
+For example, consult `bin/v-add-web-domain` for the writer, `example-of-linux-root-folder/usr/local/vesta/data/templates/web/` for an installed template layout, and `example-of-linux-root-folder/home/` for examples of generated files. Make product changes in the writer or shipped template. The sample is incomplete and can carry sensitive-looking data. Do not deploy it, execute it or paste its values into public examples.
+
+## Which file matters?
+
+- **Server choices** live in `$VESTA/conf/vesta.conf`. Look up `WEB_SYSTEM`, `PROXY_SYSTEM`, `WEB_BACKEND`, `DNS_SYSTEM`, `MAIL_SYSTEM`, `DB_SYSTEM`, `CRON_SYSTEM` and backup settings before assuming a stack. Check the command's conditions for empty, disabled and remote services.
+- **Panel state** lives under `$VESTA/data/`. Follow `packages/`, `ips/`, `users/`, `templates/`, `firewall/` and `queue/`. See [records](records.md) for field semantics. Treat connection files, keys and password material as private.
+- **Service output** includes virtual hosts, zone files, mail service tables and installed crontabs. Rebuilding can replace output. Actual site files, database contents and messages require separate preservation.
+- **Observability** starts at `$VESTA/log/system.log`, `error.log` in the same directory and `data/users/<user>/history.log`. Check service logs and the relevant queue for deferred operations. Domain logs commonly live under `/var/log/<service>/domains/`.
+- **Panel versus hosted sites** matters when tracing configuration. The panel has its own nginx and PHP distribution under `$VESTA`, commonly on port 8083. Check [panel port changes](../../bin/v-change-vesta-port), [panel PHP defaults](../../src/deb/for-download/php/php.ini) and [panel bootstrap](../../web/inc/main.php). A hosted site's PHP version and HTTP listener are separate.
+
+## How changes reach installations
+
+1. [vst-install-debian.sh](../../install/vst-install-debian.sh) detects the release and chooses packages, service configurations and defaults. Search for the release branch, the service and the destination. [install/debian](../../install/debian/) contains multiple generations of inputs. Directory presence alone does not establish current release support.
+2. The installer copies release templates into `$VESTA/data/templates` and may create aliases such as `default` and `hosting`. It also initializes data directories, queues and scheduled jobs. Check the matching `packages/` defaults and `sudo/` configuration for new commands or features.
+3. [vesta_compile.sh](../../src/deb/vesta_compile.sh) builds the `vesta`, `vesta-nginx` and `vesta-php` packages and stages downloadable assets. The main package step copies the prepared source tree under `usr/local/vesta` and marks `bin/` and `upd/` files executable. Inspect [postinst](../../src/deb/vesta/postinst) for upgrade actions and [for-download](../../src/deb/for-download/) for additional copies. [v-update-myvesta](../../bin/v-update-myvesta) reinstalls the panel package through APT. Downloadable tools can write templates independently.
+4. Existing machines already have state and possibly custom templates. Inspect [upd](../../upd/) and the actual caller of a migration. Adding a script there does not schedule its execution. [v-update-web-templates](../../bin/v-update-web-templates) is another delivery path. Plan how missing fields, old templates, customizations, repeated upgrades and service reloads are handled.
+
+For a working example, compare the [Debian 12 Apache templates](../../install/debian/12/templates/web/apache2/), [Multi-PHP tools](../../src/deb/for-download/tools/apache-fpm-tpl/) and [existing FPM migration](../../upd/harden_php_fpm.sh). Verify the changed installation paths independently.
