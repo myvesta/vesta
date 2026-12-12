@@ -759,7 +759,19 @@ is_domain_new() {
 
 # Get domain variables
 get_domain_values() {
-    parse_config_variables "$(grep "DOMAIN='$domain'" $USER_DATA/$1.conf)"
+    parse_config_variables "$(grep -F -- "DOMAIN='$domain'" "$USER_DATA/$1.conf")"
+}
+
+# Resolve the path before writing it to both passwd and web.conf.
+resolve_web_ftp_path() {
+    local web_root="$HOMEDIR/$user/web/$domain"
+    is_ftp_path_format_valid "$1"
+    if ! IFS= read -r -d '' ftp_path_a < <(readlink -fz -- "$web_root/$1") ||
+        [[ $ftp_path_a != "$web_root" && $ftp_path_a != "$web_root/"* ]]; then
+        check_result "$E_INVALID" 'FTP path must be inside the web domain'
+    fi
+    ftp_path_r=${ftp_path_a#"$web_root"}
+    is_ftp_path_format_valid "$ftp_path_r"
 }
 
 # Ensure that pool.d folders are not empty

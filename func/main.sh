@@ -207,8 +207,8 @@ is_package_valid() {
 
 # Validate system type
 is_type_valid() {
-    if [ -z "$(echo $1 | grep -w $2)" ]; then
-        check_result $E_INVALID "$2 type is invalid"
+    if [[ -z $2 || $2 == *,* || ,$1, != *",$2,"* ]]; then
+        check_result "$E_INVALID" "$2 type is invalid"
     fi
 }
 
@@ -254,7 +254,7 @@ is_object_valid() {
             check_result $E_NOTEXIST "$1 $3 doesn't exist"
         fi
     else
-        object=$(grep "$2='$3'" $VESTA/data/users/$user/$1.conf)
+        object=$(grep -F -- "$2='$3'" "$VESTA/data/users/$user/$1.conf")
         if [ -z "$object" ]; then
             arg1=$(basename $1)
             arg2=$(echo $2 |tr '[:upper:]' '[:lower:]')
@@ -268,7 +268,7 @@ is_object_suspended() {
     if [ $2 = 'USER' ]; then
         spnd=$(cat $USER_DATA/$1.conf|grep "SUSPENDED='yes'")
     else
-        spnd=$(grep "$2='$3'" $USER_DATA/$1.conf|grep "SUSPENDED='yes'")
+        spnd=$(grep -F -- "$2='$3'" "$USER_DATA/$1.conf" | grep "SUSPENDED='yes'")
     fi
     if [ -z "$spnd" ]; then
         check_result $E_UNSUSPENDED "$(basename $1) $3 is not suspended"
@@ -280,7 +280,7 @@ is_object_unsuspended() {
     if [ $2 = 'USER' ]; then
         spnd=$(cat $USER_DATA/$1.conf |grep "SUSPENDED='yes'")
     else
-        spnd=$(grep "$2='$3'" $USER_DATA/$1.conf |grep "SUSPENDED='yes'")
+        spnd=$(grep -F -- "$2='$3'" "$USER_DATA/$1.conf" | grep "SUSPENDED='yes'")
     fi
     if [ ! -z "$spnd" ]; then
         if [ ! -z "$VERBOSE_MODE" ]; then
@@ -364,7 +364,7 @@ if_dir_exists() {
 get_object_value() {
     local _object_field=${4#\$}
     validate_object_field "$_object_field"
-    object=$(grep "$2='$3'" "$USER_DATA/$1.conf")
+    object=$(grep -F -- "$2='$3'" "$USER_DATA/$1.conf")
     parse_config_variables "$object"
     printf '%s\n' "${!_object_field-}"
 }
@@ -373,14 +373,14 @@ get_object_value() {
 update_object_value() {
     local _object_field=${4#\$}
     validate_object_field "$_object_field"
-    row=$(grep -nF "$2='$3'" "$USER_DATA/$1.conf")
-    lnr=$(echo $row | cut -f 1 -d ':')
-    object=$(echo $row | sed "s/^$lnr://")
+    row=$(grep -nm1 -F -- "$2='$3'" "$USER_DATA/$1.conf") || return
+    lnr=${row%%:*}
+    object=${row#*:}
     parse_config_variables "$object"
     old=${!_object_field-}
-    old=$(printf '%s\n' "$old" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
+    old=$(printf '%s\n' "$old" | sed 's/[][\\.^$*/]/\\&/g')
     new=$(printf '%s\n' "$5" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
-    sed -i "$lnr s/$_object_field='${old//\*/\\*}'/$_object_field='${new//\*/\\*}'/g" \
+    sed -i "$lnr s/$_object_field='$old'/$_object_field='$new'/g" \
         "$USER_DATA/$1.conf"
 }
 
@@ -388,9 +388,9 @@ update_object_value() {
 add_object_key() {
     validate_object_field "$4"
     validate_object_field "$5"
-    row=$(grep -n "$2='$3'" "$USER_DATA/$1.conf")
-    lnr=$(echo $row | cut -f 1 -d ':')
-    object=$(echo $row | sed "s/^$lnr://")
+    row=$(grep -nm1 -F -- "$2='$3'" "$USER_DATA/$1.conf") || return
+    lnr=${row%%:*}
+    object=${row#*:}
     if ! grep -qF -- "$4=" <<< "$object"; then
         sed -i "$lnr s/$5='/$4='' $5='/" "$USER_DATA/$1.conf"
     fi
@@ -634,17 +634,10 @@ is_domain_format_valid() {
     fi
 }
 
-# Alias forman validator
+# Alias format validator
 is_alias_format_valid() {
-    for object in ${1//,/ }; do
-        exclude="[!|@|#|$|^|&|(|)|+|=|{|}|:|<|>|?|_|/|\|\"|'|;|%|\`| ]"
-        if [[ "$object" =~ $exclude ]]; then
-            check_result $E_INVALID "invalid alias format :: $object"
-        fi
-        if [[ "$object" =~ [*] ]] && ! [[ "$object" =~ ^[*]\..* ]]; then
-            check_result $E_INVALID "invalid alias format :: $object"
-        fi
-    done
+    local name='(\*\.)?[[:alnum:]-]+(\.[[:alnum:]-]+)*'
+    [[ $1 =~ ^$name(,$name)*$ ]] || check_result "$E_INVALID" "invalid alias format :: $1"
 }
 
 # IP format validator (supports IPv4 and IPv6)
@@ -868,51 +861,33 @@ is_ip_status_format_valid() {
 
 # Cron validator
 is_cron_format_valid() {
-    [[ $1 =~ ^[0-9*/,-]+$ ]] || check_result "$E_INVALID" "Invalid $2"
+    local lower=0 upper=59 item first last number='0*[0-9]{1,2}'
+    local part="($number|(\*|$number-$number)(/0*[1-9][0-9]*)?)"
+    local -a items
+    case $2 in
+        hour)  upper=23 ;;
+        day)   lower=1 upper=31 ;;
+        month) lower=1 upper=12 ;;
+        wday)  upper=7 ;;
+    esac
 
-    limit=59
-    check_format=''
-    if [ "$2" = 'hour' ]; then
-        limit=23
-    fi
-    
-    if [ "$2" = 'day' ]; then
-        limit=31
-    fi
-    if [ "$2" = 'month' ]; then
-        limit=12
-    fi
-    if [ "$2" = 'wday' ]; then
-        limit=7
-    fi
-    if [ "$1" = '*' ]; then
-        check_format='ok'
-    fi
-    if [[ "$1" =~ ^[\*]+[/]+[0-9] ]]; then
-        if [ "$(echo $1 |cut -f 2 -d /)" -lt $limit ]; then
-            check_format='ok'
+    [[ $1 =~ ^$part(,$part)*$ ]] || check_result "$E_INVALID" "invalid $2 format :: $1"
+    IFS=, read -r -a items <<< "$1"
+    for item in "${items[@]}"; do
+        [[ $item == '*'* ]] && continue
+        item=${item%%/*}
+        first=${item%%-*}
+        last=${item##*-}
+        if (( 10#$first < lower || 10#$last > upper || 10#$first > 10#$last )); then
+            check_result "$E_INVALID" "invalid $2 format :: $1"
         fi
-    fi
-    if [[ "$1" =~ ^[0-9][-|,|0-9]{0,70}[\/][0-9]$ ]]; then
-        check_format='ok'
-        crn_values=${1//,/ }
-        crn_values=${crn_values//-/ }
-        crn_values=${crn_values//\// }
-        for crn_vl in $crn_values; do
-            if [ "$crn_vl" -gt $limit ]; then
-                check_format='invalid'
-            fi
-        done
-    fi
-    crn_values=$(echo $1 |tr "," " " | tr "-" " ")
-    for crn_vl in $crn_values
-        do
-            if [[ "$crn_vl" =~ ^[0-9]+$ ]] && [ "$crn_vl" -le $limit ]; then
-                 check_format='ok'
-              fi
-        done
-    if [ "$check_format" != 'ok' ]; then
-        check_result $E_INVALID "invalid $2 format :: $1"
+    done
+}
+
+# FTP paths are stored in a colon-separated list in a single-quoted field.
+is_ftp_path_format_valid() {
+    if [[ $1 == *["'\"\\:"]* || $1 == *[[:cntrl:]]* ]]; then
+        check_result "$E_INVALID" 'Invalid FTP path'
     fi
 }
 
@@ -974,6 +949,9 @@ is_format_valid() {
             check_result "$E_INVALID" "Invalid argument name [$arg_name]"
         fi
         arg=${!arg_name-}
+        case $arg_name in
+            min|hour|day|month|wday) is_cron_format_valid "$arg" "$arg_name"; continue ;;
+        esac
         if [ -n "$arg" ]; then
             case $arg_name in
                 account)        is_user_format_valid "$arg" "$arg_name";;
@@ -990,7 +968,6 @@ is_format_valid() {
                                     check_result "$E_INVALID" 'Multiline cron command' ;;
                 comment)        is_object_format_valid "$arg" 'comment' ;;
                 database)       is_database_format_valid "$arg" 'database';;
-                day)            is_cron_format_valid "$arg" $arg_name ;;
                 dbpass)         is_password_format_valid "$arg" ;;
                 dbuser)         is_dbuser_format_valid "$arg" 'dbuser';;
                 dkim)           is_boolean_format_valid "$arg" 'dkim' ;;
@@ -1004,7 +981,6 @@ is_format_valid() {
                 ftp_password)   is_password_format_valid "$arg" ;;
                 ftp_user)       is_user_format_valid "$arg" "$arg_name" ;;
                 host)           is_object_format_valid "$arg" "$arg_name" ;;
-                hour)           is_cron_format_valid "$arg" $arg_name ;;
                 id)             is_int_format_valid "$arg" 'id' ;;
                 interface)      is_interface_format_valid "$arg" ;;
                 ip)             is_ip_format_valid "$arg" ;;
@@ -1015,8 +991,6 @@ is_format_valid() {
                 lname)          is_name_format_valid "$arg" "last name" ;;
                 malias)         is_user_format_valid "$arg" "$arg_name" ;;
                 max_db)         is_int_format_valid "$arg" 'max db';;
-                min)            is_cron_format_valid "$arg" $arg_name ;;
-                month)          is_cron_format_valid "$arg" $arg_name ;;
                 nat_ip)         is_ip_format_valid "$arg" ;;
                 netmask)        is_ip_format_valid "$arg" 'netmask' ;;
                 newid)          is_int_format_valid "$arg" 'id' ;;
@@ -1048,7 +1022,6 @@ is_format_valid() {
                 template)       is_object_format_valid "$arg" "$arg_name" ;;
                 ttl)            is_int_format_valid "$arg" 'ttl';;
                 user)           is_user_format_valid "$arg" $arg_name;;
-                wday)           is_cron_format_valid "$arg" $arg_name ;;
             esac
         fi
     done
@@ -1087,7 +1060,8 @@ format_domain_idn() {
 
 format_aliases() {
     if [ ! -z "$aliases" ] && [ "$aliases" != 'none' ]; then
-        aliases=$(echo $aliases |tr '[:upper:]' '[:lower:]' |tr ',' '\n')
+        [[ $aliases != *[[:cntrl:]]* ]] || check_result "$E_INVALID" 'Invalid web alias'
+        aliases=$(printf '%s\n' "$aliases" |tr '[:upper:]' '[:lower:]' |tr ',' '\n')
         aliases=$(echo "$aliases" |sed -e "s/\.$//" |sort -u)
         aliases=$(echo "$aliases" |tr -s '.')
         aliases=$(echo "$aliases" |sed -e "s/[.]*$//g")
