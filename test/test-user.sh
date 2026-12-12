@@ -13,6 +13,7 @@ domain="${2:-$username.$hostname}"
 ssl_mode=${3-}
 ssl_type='self-signed'
 contact="admin@$hostname"
+account='info'
 
 if [ -d "$HOMEDIR/$username" ]; then
     v-delete-user "$username"
@@ -63,9 +64,9 @@ v-add-dns-record "$username" "$domain" '@' 'TXT' "$TEST_USER_SECOND_TXT" ''
 check_error "$?" 'v-add-dns-record' </dev/null
 check_dns_txt_record "$domain" "$TEST_USER_SECOND_TXT"
 
-v-add-mail-account "$username" "$domain" 'info' "$password" '0'
+v-add-mail-account "$username" "$domain" "$account" "$password" '0'
 check_error "$?" 'v-add-mail-account' </dev/null
-check_mail_account_created "$username" "$domain" 'info'
+check_mail_account_created "$username" "$domain" "$account"
 
 v-add-cron-job "$username" "${TEST_USER_CRON_SCHEDULE[@]}" "$TEST_USER_CRON_COMMAND"
 check_error "$?" 'v-add-cron-job' </dev/null
@@ -83,6 +84,13 @@ check_web_favourite "$username" "$domain" present
 v-delete-user-favourites "$username" 'web' "$domain"
 check_error "$?" 'v-delete-user-favourites' </dev/null
 check_web_favourite "$username" "$domain" absent
+
+message_id=$(send_test_email "$domain" "$account") || exit $?
+echo "$message_id" > /tmp/test-user-message-id
+sleep 5
+check_test_email_delivered "$username" "$domain" "$account" "$message_id"
+
+# here add additional checks for the myvesta commands
 
 v-backup-user "$username"
 check_error "$?" 'v-backup-user' </dev/null

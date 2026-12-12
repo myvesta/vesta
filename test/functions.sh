@@ -245,6 +245,38 @@ check_mail_account_created() {
         "ACCOUNT='$account'" "SUSPENDED='no'"
 }
 
+send_test_email() {
+    local domain=$1 account=$2 token message_id
+    local recipient="$account@$domain"
+    IFS= read -r token < /proc/sys/kernel/random/uuid ||
+        fail_test "Could not generate a message ID for $recipient"
+    message_id="<myvesta-test.$token@$domain>"
+
+    printf 'From: %s\nTo: %s\nMessage-ID: %s\nSubject: myVesta mail delivery test\n\nThis is a test message.\n' \
+        "$recipient" "$recipient" "$message_id" |
+        /usr/sbin/sendmail -t -i -f "$recipient" >&2 ||
+        fail_test "Could not submit test email to $recipient"
+    printf '%s\n' "$message_id"
+}
+
+check_test_email_delivered() {
+    local username=$1 domain=$2 account=$3 message_id=$4 message
+    local maildir="$HOMEDIR/$username/mail/$domain/$account/new"
+    check_directory_exists "$maildir"
+    for message in "$maildir"/*; do
+        [[ -f $message && ! -L $message ]] || continue
+        if awk -v expected="$message_id" '
+            { sub(/\r$/, "") }
+            /^$/ { exit }
+            tolower($1) == "message-id:" && $2 == expected { found = 1; exit }
+            END { exit !found }
+        ' "$message"; then
+            return 0
+        fi
+    done
+    fail_test "Expected test email with Message-ID $message_id in $maildir"
+}
+
 check_cron_job_added() {
     local username=$1 schedule=$2 command=$3 actual
     actual=$(crontab -u "$username" -l) ||

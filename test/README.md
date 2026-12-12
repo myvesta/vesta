@@ -14,6 +14,8 @@ Use a dedicated test account. The script deletes the named account at startup if
 
 The default run uses a self-signed certificate and passes `--SKIP_LE=1` to the WordPress installer. Pass `install-ssl` as the third argument to test Let's Encrypt issuance. Use a domain that can pass public ACME validation for both the domain itself and its `www` alias.
 
+Before creating the backup, the test sends a message to the domain's `info` mailbox through the local `sendmail` command. After five seconds, it checks for the matching `Message-ID` in the mailbox's Maildir `new/` directory.
+
 ### Test a restore
 
 Run `test-restore.sh` after `test-user.sh` has created a backup. Pass the same username and domain to both scripts. For a clean restore, delete the dedicated test account after the backup completes.
