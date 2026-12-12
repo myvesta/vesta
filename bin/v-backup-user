@@ -396,6 +396,7 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
             shopt -s nullglob
             accounts=()
             for account in *; do
+                [[ ! -L "$account" && -d "$account" ]] || continue
                 exclusion=$(printf '%s\n' "$MAIL" | tr ',' '\n' | grep -F "$domain:")
                 exclusion=$(printf '%s\n' "$exclusion" | tr ':' '\n' | grep -Fx -- "$account")
 
@@ -410,7 +411,7 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
             if (( ${#accounts[@]} > 0 )); then
                 set -o pipefail
                 if [[ -z "$EMPTY" ]]; then
-                    sudo -u "$user" -- tar -cpf - -- "${accounts[@]}" | \
+                    sudo -u "$user" -- tar --no-unquote -cpf - -- "${accounts[@]}" | \
                         gzip "-$BACKUP_GZIP" > "$tmpdir/mail/$domain/accounts.tar.gz"
                 else
                     tar -cf - -T /dev/null | gzip > "$tmpdir/mail/$domain/accounts.tar.gz"
@@ -538,49 +539,67 @@ fi
 # User Directories
 if [ "$USER" != '*' ]; then
     echo -e "\n-- User Dir --" |tee -a $BACKUP/$user.log
-    mkdir $tmpdir/user_dir
+    mkdir -- "$tmpdir/user_dir"
     if [ -z "$EMPTY" ]; then
-        cd $HOMEDIR/$user
-    
-        # Parsing directory exlusions
+        home_dir="$HOMEDIR/$user"
+        enter_web_directory "$home_dir" || {
+            rm -rf -- "$tmpdir"
+            check_result "$E_FORBIDEN" "Cannot enter user directory $home_dir"
+        }
+
+        # Parsing directory exclusions
         USER=''
         if [ -e "$USER_DATA/backup-excludes.conf" ]; then
             source $USER_DATA/backup-excludes.conf
         fi
+        IFS=, read -r -a excluded_dirs <<< "$USER"
         fargs=()
-        for xpath in $(echo "$USER" |tr ',' '\n'); do
-            if [ -d "$xpath" ]; then
-                fargs+=(--exclude=$xpath/*)
+        for xpath in "${excluded_dirs[@]}"; do
+            [[ -n "$xpath" ]] || continue
+            if [[ -d "$xpath" ]]; then
+                fargs+=("--exclude=$xpath/*")
                 echo "$(date "+%F %T") excluding directory $xpath" |\
-                tee -a $BACKUP/$user.log
+                    tee -a "$BACKUP/$user.log"
             else
+                fargs+=("--exclude=$xpath")
                 echo "$(date "+%F %T") excluding file $xpath" |\
-                tee -a $BACKUP/$user.log
-                fargs+=(--exclude=$xpath)
+                    tee -a "$BACKUP/$user.log"
             fi
         done
-    
-        IFS=$'\n'
-        set -f
+
+        shopt -s dotglob nullglob
+        user_entries=(*)
+        shopt -u dotglob nullglob
         i=0
-    
-        for udir in $(ls -a |egrep -v "^conf$|^web$|^dns$|^tmp$|^mail$|^\.\.$|^\.$"); do
-            exclusion=$(echo "$USER" |tr ',' '\n' |grep "^$udir$")
-            if [ -z "$exclusion" ]; then
-                ((i ++))
-                udir_str=$(echo "$udir" |sed -e "s|'|\\\'|g")
-                udir_list="$udir_list $udir_str"
-                echo -e "$(date "+%F %T") adding $udir" |tee -a $BACKUP/$user.log
-                
-                wait_for_backup_if_it_is_not_time_for_backup
-                
-                # Backup files and dirs
-                tar --anchored -cpf- ${fargs[@]} $udir |gzip -$BACKUP_GZIP - > $tmpdir/user_dir/$udir.tar.gz
+
+        for udir in "${user_entries[@]}"; do
+            case "$udir" in
+                conf|web|dns|tmp|mail) continue ;;
+            esac
+            if [[ "$udir" != *,* && ",$USER," == *",$udir,"* ]]; then
+                continue
+            fi
+
+            ((i ++))
+            printf '%s adding %q\n' "$(date "+%F %T")" "$udir" | tee -a "$BACKUP/$user.log"
+            wait_for_backup_if_it_is_not_time_for_backup
+
+            (
+                set -o pipefail
+                sudo -u "$user" -- tar --anchored --no-unquote -cpf - "${fargs[@]}" -- "$udir" | \
+                    gzip "-$BACKUP_GZIP" > "$tmpdir/user_dir/$udir.tar.gz"
+            ) || {
+                rm -rf -- "$tmpdir"
+                check_result "$E_FORBIDEN" "Cannot back up user entry $udir"
+            }
+
+            # The panel's backup index uses one line with comma-separated entries.
+            if [[ "$udir" != *[$'\r\n,']* ]]; then
+                udir_str=${udir//\'/\\\'}
+                udir_list+="${udir_list:+,}$udir_str"
             fi
         done
-        set +f
-        udir_list=$(echo "$udir_list" |sed -e "s/  */\ /g" -e "s/^ //")
-        
+
         # Print total
         if [ "$i" -eq 1 ]; then
             echo -e "$(date "+%F %T") *** $i user directory ***" |\
@@ -1050,7 +1069,7 @@ backup_str="$backup_str DNS='${dns_list// /,}'"
 backup_str="$backup_str MAIL='${mail_list// /,}'"
 backup_str="$backup_str DB='${db_list// /,}'"
 backup_str="$backup_str CRON='$cron_list'"
-backup_str="$backup_str UDIR='${udir_list// /,}'"
+backup_str="$backup_str UDIR='$udir_list'"
 backup_str="$backup_str RUNTIME='$run_time' TIME='$time' DATE='$date'"
 echo "$backup_str" >> $USER_DATA/backup.conf
 
