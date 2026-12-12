@@ -1,0 +1,24 @@
+# myVesta CLI integration tests
+
+`test-user.sh` runs a series of `v-*` commands on a myVesta development installation. After each command, it checks the result in the operating system, the panel configuration, or the affected service.
+
+## Run the tests
+
+Connect over SSH to your development server and run the script as `root`. Copy updated files from your checkout to the corresponding paths under `/usr/local/vesta/`. Apply any code changes you make while testing to your checkout so they can be committed. Keep SSH credentials outside the repository.
+
+```bash
+bash /usr/local/vesta/test/test-user.sh testacc testacc.example.test
+```
+
+Use a dedicated test account. The script deletes the named account at startup if its home directory already exists. The default username is `testacc`, and the default domain is the username followed by the server hostname.
+
+The default run uses a self-signed certificate and passes `--SKIP_LE=1` to the WordPress installer. Pass `install-ssl` as the third argument to test Let's Encrypt issuance. Use a domain that can pass public ACME validation for both the domain itself and its `www` alias.
+
+## Add checks
+
+1. Add the `v-*` command to `test-user.sh` and follow it immediately with `check_error "$?" 'v-command-name' </dev/null`. A CLI failure exits with the command's original status, even when the script runs in a terminal.
+2. Call a function that verifies the result immediately after `check_error`. Define the function in `functions.sh` and pass the username, domain, and expected values it needs as arguments.
+3. Reuse the small checks for directories, files, output lines, configuration records, and service responses. Add a helper when a new check can stand on its own.
+4. Call `fail_test` when a check fails. State what was expected and where the check found the mismatch. Include the actual result when it is safe to print. The function writes to standard error and exits with status `1`. If you call a function through `$(...)`, propagate its exit status to the main script with `|| exit $?`.
+
+The web check looks for the domain heading in `index.html` and in the HTTPS response, using the local DNS server to resolve the domain. The installed TLS files in the user's `conf/web` directory are `ssl.<domain>.crt`, `ssl.<domain>.key`, and `ssl.<domain>.pem`. The TXT check queries the local DNS server with `dig @0` and compares the entire record value. The update uses the record ID from the zone configuration and checks that the old value is gone. The WordPress check reads `DB_NAME` from `wp-config.php`, opens that database in MySQL, and verifies the installation with WP-CLI. Other checks cover Unix accounts, the user's language and password, the mailbox, the installed crontab, web favourites, and the contents of the registered backup archive.
