@@ -1,4 +1,4 @@
-Version 0.9.9-0-23 - 0.9.9-0-25 [2026-12-02 - 2026-12-10]
+Version 0.9.9-0-23 - 0.9.9-0-26 [2026-12-13]
 ==================================================
 * Security improvement: Swapping 'eval' with 'parse_config_variables' function
 * Security fix for PHP-FPM sockets permissions (reported by: Tadas Ž. - https://github.com/ootada )
@@ -9,6 +9,17 @@ Version 0.9.9-0-23 - 0.9.9-0-25 [2026-12-02 - 2026-12-10]
 * Security fix for: Lock WordPress chowns through a symlink in the user's web root (reported by: ozgun kultekin, wakefield https://wakefield.co/, Hasnain Naeem and Ryan Henry (University of Calgary))
 * Security fix for: Favourites star (v-add-user-favourites) lets a panel user run commands as root (reported by ozgun kultekin, wakefield https://wakefield.co/ and kta1kri https://github.com/kta1kri )
 * Security fix for: Directory names in the user's own stats folder become GNU sed commands run as root (reported by: ozgun kultekin, wakefield https://wakefield.co/, and also by EZO Labs Security, and also by kta1kri https://github.com/kta1kri)
+* Harden input validation for panel configuration records (reported by: ozgun kultekin, wakefield https://wakefield.co/ )
+* Security fix for: Add mail account chowns a symlink the user planted in its mail directory (reported by: ozgun kultekin, wakefield https://wakefield.co/, and also by Hasnain Naeem and Ryan Henry (University of Calgary), and also by kta1kri https://github.com/kta1kri)
+* Security fix for: A root restore follows a tenant's link and hands him the named file (reported by: ozgun kultekin, wakefield https://wakefield.co/, and also by EZO Labs Security, and also by kta1kri https://github.com/kta1kri)
+* Security fix for: File names in the user's mail directory become tar options in the root backup (reported by: ozgun kultekin, wakefield https://wakefield.co/ )
+* Security fix for: A hosting user can run the WordPress tools as root on another customer's domain (reported by: ozgun kultekin, wakefield https://wakefield.co/ )
+* Security fix for: "Proxy extensions" field reaches a sed s///e in add_web_config -> panel user to root (reported by kta1kri https://github.com/kta1kri )
+* Security fix: Prevent mail directory symlink races and restrict HDD targets (reported by Hasnain Naeem and Ryan Henry (University of Calgary))
+* Security fix: Prevent symlink traversal during WordPress installation (reported by Hasnain Naeem and Ryan Henry (University of Calgary))
+* Security fix: Reject control characters (like new line character) in domain names before normalization (reported by kta1kri https://github.com/kta1kri )
+* Security fix for: The database password goes into GRANT ... IDENTIFIED BY unescaped, so a hosting user runs SQL as the panel's MySQL root (reported by kta1kri https://github.com/kta1kri )
+* Security fix: Prevent destination symlink traversal during website cloning (reported by kta1kri https://github.com/kta1kri )
 
 Version 0.9.9-0-22 [2026-11-06]
 ==================================================
