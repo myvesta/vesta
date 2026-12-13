@@ -40,7 +40,7 @@ DOMAIN='site.example.test' IP='192.0.2.10' ALIAS='www.site.example.test' SSL='ye
 
 ## Formats with their own rules
 
-**DNS.** `parse_dns_record` or `parse_config_variables --dns-record "$line"` reads a strict record. Fields include `ID RECORD TYPE PRIORITY VALUE [TTL] SUSPENDED TIME DATE`. The optional TTL goes into `DNS_RECORD_TTL` so a record cannot overwrite the zone default for subsequent records. Legacy values may contain apostrophes. `write_dns_record` stores them as `%quote%`. Preserve the optional TTL and standard tail when rewriting. Check the [DNS fixture test](../../test/dns-config-variables.sh).
+**DNS.** `parse_dns_record` or `parse_config_variables --dns-record "$line"` reads a strict record. Fields include `ID RECORD TYPE PRIORITY VALUE [TTL] SUSPENDED TIME DATE`. The optional TTL goes into `DNS_RECORD_TTL` so a record cannot overwrite the zone default for subsequent records. Legacy values may contain apostrophes. `write_dns_record` stores them as `%quote%`. Preserve the optional TTL and standard tail when rewriting. Check the [DNS fixture test](../../test/test-after-concrete-fixes/dns-config-variables.sh).
 
 **Cron.** `read_cron_record` recognizes a fixed layout with five schedule fields and a single-line command. `sync_cron_jobs` decodes `%quote%` and `%dots%` when writing active jobs. Validate the schedule separately from the command. A stored job and a currently installed job can differ during suspension.
 

@@ -1,5 +1,15 @@
 # myVesta tests
 
+## Fix-specific regression tests
+
+Keep standalone tests for specific fixes in [`test/test-after-concrete-fixes/`](test-after-concrete-fixes/). Run these individually when working on the affected behavior. The routine integration runner is [`test/run-all-tests.sh`](run-all-tests.sh).
+
+From the repository root, run the DNS test to verify that legacy TXT records with literal apostrophes can be listed, suspended, unsuspended and changed in a temporary installation.
+
+```bash
+bash test/test-after-concrete-fixes/dns-config-variables.sh
+```
+
 ## PHP web tests
 
 Keep PHP panel tests in [`test/web/`](web/). Run `php test/web/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.

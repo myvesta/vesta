@@ -1,5 +1,8 @@
 #!/bin/bash
 
+echo "================================"
+echo "=== Starting test-restore.sh ==="
+
 source /usr/local/vesta/func/main.sh || exit $?
 source /usr/local/vesta/test/functions.sh || exit $?
 source "$VESTA/conf/vesta.conf" || fail_test "Could not load $VESTA/conf/vesta.conf"
@@ -39,3 +42,8 @@ check_test_email_delivered "$username" "$domain" "$account" "$message_id"
 
 printf 'Test user %s restored successfully from %s\n' "$username" "$lastbackup"
 printf 'Domain: %s\n' "$domain"
+
+echo "=== Test-restore.sh completed successfully ==="
+echo "==============================================="
+echo ""
+exit 0

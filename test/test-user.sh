@@ -1,5 +1,8 @@
 #!/bin/bash
 
+echo "============================="
+echo "=== Starting test-user.sh ==="
+
 # Includes
 source /usr/local/vesta/func/main.sh || exit $?
 source /usr/local/vesta/test/functions.sh || exit $?
@@ -102,4 +105,7 @@ printf 'Domain: %s\n' "$domain"
 printf 'SSL: %s\n' "$ssl_type"
 printf 'WordPress: installed\n'
 
+echo "=== Test-user.sh completed successfully ==="
+echo "==========================================="
+echo ""
 exit 0
