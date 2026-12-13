@@ -47,8 +47,7 @@ is_object_valid "../../../conf/$type" 'HOST' "$host"
 is_object_unsuspended "../../../conf/$type" 'HOST' "$host"
 #is_charset_valid
 is_package_full 'DATABASES'
-is_password_valid
-dbpass="$password"
+read_database_password
 
 
 #----------------------------------------------------------#

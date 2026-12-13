@@ -43,6 +43,8 @@ When adding a mailbox property, compare the add/change/list commands with `rebui
 
 [v-add-database](../../bin/v-add-database) takes unprefixed database and database-user suffixes. It constructs `<user>_<suffix>` for each. Stored `DB` and `DBUSER` are full names. Check each downstream command's naming convention before adding a prefix again. The default type here is `mysql`. [db.sh](../../func/db.sh) handles MySQL/MariaDB and PostgreSQL selection, connection, creation, password changes, grants, suspension, space, dump and deletion.
 
+Database creation, [password changes](../../bin/v-change-database-password) and [database user changes](../../bin/v-change-database-user) use the same password validation for MySQL/MariaDB and PostgreSQL. The commands accept a direct password or the first line of a `/tmp/` password file as used by the panel. Apostrophes, backslashes and control characters in the resulting password cause exit `2` before the commands send SQL or change database records. A database user change still accepts an omitted password.
+
 The host registry lives in `$VESTA/conf/<type>.conf`. Host capacity and account database limits are distinct. The database row in `db.conf` identifies the host and type. Rebuilding database definitions and importing SQL are separate steps in [rebuild.sh](../../func/rebuild.sh). For a working application, verify that the configured database exists, accepts the intended account and contains the expected data.
 
 ## Cron, firewall and system services

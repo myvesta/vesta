@@ -1,3 +1,13 @@
+# Read the password from the CLI argument or the panel's temporary file.
+read_database_password() {
+    is_password_valid
+    # Passwords are passed to the SQL clients in single-quoted literals.
+    if [[ $password == *["'\\"]* || $password == *[[:cntrl:]]* ]]; then
+        check_result "$E_INVALID" 'invalid database password format'
+    fi
+    dbpass="$password"
+}
+
 # MySQL
 mysql_connect() {
     host_str=$(grep -F -- "HOST='$1'" "$VESTA/conf/mysql.conf")

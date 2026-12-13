@@ -625,11 +625,17 @@ is_user_format_valid() {
     fi
 }
 
+# Reject control characters before a domain is normalized or used as data.
+check_domain_control_characters() {
+    [[ $1 != *[[:cntrl:]]* ]] || check_result "$E_INVALID" "invalid ${2-domain} format"
+}
+
 # Domain format validator
 is_domain_format_valid() {
     object_name=${2-domain}
+    check_domain_control_characters "$1" "$object_name"
     exclude="[!|@|#|$|^|&|*|(|)|+|=|{|}|:|,|<|>|?|_|/|\|\"|'|;|%|\`| ]"
-    if [[ $1 =~ $exclude ]] || [[ $1 =~ ^[0-9]+$ ]] || [[ $1 =~ \.\. ]] || [[ $1 =~ $(printf '\t') ]]; then
+    if [[ $1 =~ $exclude ]] || [[ $1 =~ ^[0-9]+$ ]] || [[ $1 =~ \.\. ]]; then
         check_result $E_INVALID "invalid $object_name format :: $1"
     fi
 }
@@ -1031,6 +1037,7 @@ is_format_valid() {
 
 # Domain argument formatting
 format_domain() {
+    check_domain_control_characters "$domain"
     if [[ "$domain" = *[![:ascii:]]* ]]; then
         if [[ "$domain" =~ [[:upper:]] ]]; then
             domain=$(echo "$domain" |sed 's/[[:upper:]].*/\L&/')
