@@ -23,11 +23,12 @@ domain=$1
 echo "= Installing WordPress for domain: $domain"
 echo "Please wait..."
 
-user=$(/usr/local/vesta/bin/v-search-domain-owner $domain)
+user=$(/usr/local/vesta/bin/v-search-domain-owner "$domain")
 USER=$user
 
 # Includes
 source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
 source /usr/local/vesta/func/db.sh
 source /usr/local/vesta/conf/vesta.conf
 
@@ -82,10 +83,9 @@ if [ ! -d "/home/$user" ]; then
     exit 1;
 fi
 
-if [ ! -d "/home/$user/web/$domain/public_html" ]; then
-    echo "= Error: Folder /home/$user/web/$domain/public_html doesn't exist";
-    exit 1;
-fi
+WORKINGDIR="/home/$user/web/$domain/public_html"
+(enter_web_directory "$WORKINGDIR") ||
+    check_result "$E_FORBIDEN" "Cannot access WordPress directory $WORKINGDIR"
 
 DBUSERSUF="$database";
 DBUSERSUFB="$database";
@@ -150,18 +150,19 @@ fi
 
 /usr/local/vesta/bin/v-add-database "$user" "$DBUSERSUF" "$DBUSERSUF" "$PASSWDDB" "mysql"
 
-WORKINGDIR="/home/$user/web/$domain/public_html"
-rm -rf $WORKINGDIR/*
-cd $WORKINGDIR
+# Check again after setup and keep privileged filesystem operations relative to this directory.
+enter_web_directory "$WORKINGDIR" ||
+    check_result "$E_FORBIDEN" "Cannot access WordPress directory $WORKINGDIR"
+rm -rf -- ./* || check_result "$E_FORBIDEN" "Cannot clear WordPress directory $WORKINGDIR"
 
 /usr/local/vesta/bin/v-run-wp-cli $domain core download
-if [ ! -f "$WORKINGDIR/index.php" ]; then
+if [ ! -f index.php ]; then
     echo "= WordPress installation failed: WordPress core download failed."
     exit 1;
 fi
 
 /usr/local/vesta/bin/v-run-wp-cli $domain core config --dbname=$DBUSER --dbuser=$DBUSER --dbpass=$PASSWDDB
-if [ ! -f "$WORKINGDIR/wp-config.php" ]; then
+if [ ! -f wp-config.php ]; then
     echo "= WordPress installation failed: WordPress core config failed, wp-config.php not found."
     exit 1;
 fi
@@ -174,6 +175,13 @@ wpadmin=$(echo "$domain" | sed 's#\.#_#g')_4dm1n
 
 mysql -u$DBUSER -p$PASSWDDB -e "USE $DBUSER; update wp_options set option_value = '$PROTOCOL://$domain' where option_name = 'siteurl'; update wp_options set option_value = '$PROTOCOL://$domain' where option_name = 'home';"
 
+[[ "$WORKINGDIR" -ef . ]] ||
+    check_result "$E_FORBIDEN" "Cannot complete WordPress installation because the directory changed"
+chown -hRP -- "$user:$user" . ||
+    check_result "$E_FORBIDEN" "Cannot set ownership for WordPress directory $WORKINGDIR"
+
+/usr/local/vesta/bin/v-fix-website-permissions $domain > /dev/null 2>&1
+
 echo "=========================COPY FROM HERE========================="
 echo "Your WordPress installation is complete."
 echo ""
@@ -184,10 +192,6 @@ echo "Username: $wpadmin"
 echo "Password: $password"
 echo ""
 echo "=========================COPY -TO- HERE========================="
-
-chown -R $user:$user $WORKINGDIR
-
-/usr/local/vesta/bin/v-fix-website-permissions $domain > /dev/null 2>&1
 
 #----------------------------------------------------------#
 #                       Vesta                              #

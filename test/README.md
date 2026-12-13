@@ -16,6 +16,8 @@ Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check dire
 
 Run `bash test/test-after-concrete-fixes/proxy-extensions.sh` to check proxy extension validation and HTTP and HTTPS template rendering in an isolated fixture.
 
+Run `bash test/test-after-concrete-fixes/wordpress-install-directory.sh` to verify that the WordPress installer rejects redirected document roots before setup and clears only the intended entries in an isolated fixture.
+
 ## PHP web tests
 
 Keep PHP panel tests in [`test/web/`](web/). Run `php test/web/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.
