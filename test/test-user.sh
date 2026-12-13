@@ -13,7 +13,7 @@ hostname=$(hostname)
 password=$(generate_password) || fail_test 'Could not generate the test account password'
 username="${1:-testacc}"
 domain="${2:-$username.$hostname}"
-ssl_mode=${3-}
+ssl_mode=${4-}
 ssl_type='self-signed'
 contact="admin@$hostname"
 account='info'
@@ -37,7 +37,7 @@ check_error "$?" 'v-add-domain' </dev/null
 check_if_web_domain_created "$username" "$domain"
 check_dns_and_mail_domains_created "$username" "$domain"
 
-if [[ $ssl_mode == install-ssl ]]; then
+if [[ "$ssl_mode" == "install-ssl" ]]; then
     v-add-letsencrypt-domain "$username" "$domain" "www.$domain"
     check_error "$?" 'v-add-letsencrypt-domain' </dev/null
     check_letsencrypt_installed "$username" "$domain"
@@ -75,7 +75,10 @@ v-add-cron-job "$username" "${TEST_USER_CRON_SCHEDULE[@]}" "$TEST_USER_CRON_COMM
 check_error "$?" 'v-add-cron-job' </dev/null
 check_cron_job_added "$username" "${TEST_USER_CRON_SCHEDULE[*]}" "$TEST_USER_CRON_COMMAND"
 
-new_password=$(generate_password) || fail_test 'Could not generate the replacement password'
+new_password=${3-}
+if [[ -z $new_password ]]; then
+    new_password=$(generate_password) || fail_test 'Could not generate the replacement password'
+fi
 v-change-user-password "$username" "$new_password"
 check_error "$?" 'v-change-user-password' </dev/null
 check_user_password "$username" "$new_password"

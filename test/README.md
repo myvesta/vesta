@@ -30,7 +30,13 @@ bash /usr/local/vesta/test/test-user.sh testacc testacc.example.test
 
 Use a dedicated test account. The script deletes the named account at startup if its home directory already exists. The default username is `testacc`, and the default domain is the username followed by the server hostname.
 
-The default run uses a self-signed certificate and passes `--SKIP_LE=1` to the WordPress installer. Pass `install-ssl` as the third argument to test Let's Encrypt issuance. Use a domain that can pass public ACME validation for both the domain itself and its `www` alias.
+The script creates the account with a random password. The optional third argument sets the password used by the later password-change test. If the argument is omitted or empty, the script generates a random replacement password.
+
+The default run uses a self-signed certificate and passes `--SKIP_LE=1` to the WordPress installer. Pass `install-ssl` as the fourth argument to test Let's Encrypt issuance. Use a domain that can pass public ACME validation for both the domain itself and its `www` alias. To use a random replacement password with Let's Encrypt, pass an empty third argument.
+
+```bash
+bash /usr/local/vesta/test/test-user.sh testacc testacc.example.test '' install-ssl
+```
 
 Before creating the backup, the test sends a message to the domain's `info` mailbox through the local `sendmail` command. After five seconds, it checks for the matching `Message-ID` in the mailbox's Maildir `new/` directory.
 
