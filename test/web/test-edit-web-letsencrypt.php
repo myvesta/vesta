@@ -29,7 +29,7 @@ if (($argv[1] ?? '') === 'command') {
     }
 }
 
-$root = dirname(__DIR__);
+$root = dirname(__DIR__, 2);
 $fixture = sys_get_temp_dir() . '/vesta-edit-web-' . bin2hex(random_bytes(8));
 mkdir($fixture, 0700);
 mkdir($fixture . '/inc');

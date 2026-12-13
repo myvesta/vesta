@@ -1,10 +1,14 @@
-# myVesta CLI integration tests
+# myVesta tests
 
-Run `php test/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.
+## PHP web tests
+
+Keep PHP panel tests in [`test/web/`](web/). Run `php test/web/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.
+
+## Bash integration tests
 
 `test-user.sh` runs a series of `v-*` commands on a myVesta development installation. After each command, it checks the result in the operating system, the panel configuration, or the affected service.
 
-## Run the tests
+### Run the tests
 
 Connect over SSH to your development server and run the script as `root`. Copy updated files from your checkout to the corresponding paths under `/usr/local/vesta/`. Apply any code changes you make while testing to your checkout so they can be committed. Keep SSH credentials outside the repository.
 
@@ -30,7 +34,7 @@ bash /usr/local/vesta/test/test-restore.sh testacc testacc.example.test
 
 The restore test selects the newest local archive for the exact username by modification time. It uses `/backup` or the configured `OVERRIDE_BACKUP_PATH`. After restoring it verifies the account profile, language, HTTPS and TLS, WordPress and its database, FTP account, final DNS TXT records, mailbox, and installed cron job.
 
-## Add checks
+### Add checks
 
 1. Add the `v-*` command to `test-user.sh` and follow it immediately with `check_error "$?" 'v-command-name' </dev/null`. A CLI failure exits with the command's original status, even when the script runs in a terminal.
 2. Call a function that verifies the result immediately after `check_error`. Define the function in `functions.sh` and pass the username, domain, and expected values it needs as arguments.
