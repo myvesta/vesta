@@ -1,7 +1,7 @@
 Version 0.9.9-0-23 - 0.9.9-0-26 [2026-12-13]
 ==================================================
 * Security improvement: Swapping 'eval' with 'parse_config_variables' function
-* Security fix for PHP-FPM sockets permissions (reported by: Tadas Ž. - https://github.com/ootada )
+* Security fix for PHP-FPM socket permissions (reported by: Tadas Ž. - https://github.com/ootada )
 * Security fix for FileManager Uploader (patched by Luka Paunović DCX Web Hosting)
 * Security fix for DNS TXT record (reported by kta1kri https://github.com/kta1kri - patched by Luka Paunović DCX Web Hosting)
 * Security fix for CronJob entry (patched by Luka Paunović DCX Web Hosting)
@@ -17,7 +17,7 @@ Version 0.9.9-0-23 - 0.9.9-0-26 [2026-12-13]
 * Security fix for: "Proxy extensions" field reaches a sed s///e in add_web_config -> panel user to root (reported by kta1kri https://github.com/kta1kri )
 * Security fix: Prevent mail directory symlink races and restrict HDD targets (reported by Hasnain Naeem and Ryan Henry (University of Calgary))
 * Security fix: Prevent symlink traversal during WordPress installation (reported by Hasnain Naeem and Ryan Henry (University of Calgary))
-* Security fix: Reject control characters (like new line character) in domain names before normalization (reported by kta1kri https://github.com/kta1kri )
+* Security fix: Reject control characters (like the newline character) in domain names before normalization (reported by kta1kri https://github.com/kta1kri )
 * Security fix for: The database password goes into GRANT ... IDENTIFIED BY unescaped, so a hosting user runs SQL as the panel's MySQL root (reported by kta1kri https://github.com/kta1kri )
 * Security fix: Prevent destination symlink traversal during website cloning (reported by kta1kri https://github.com/kta1kri )
 
