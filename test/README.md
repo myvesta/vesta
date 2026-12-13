@@ -22,6 +22,8 @@ Run `bash test/test-after-concrete-fixes/web-domain-input.sh` to check valid web
 
 Run `bash test/test-after-concrete-fixes/wordpress-install-directory.sh` to verify that the WordPress installer rejects redirected document roots before setup and clears only the intended entries in an isolated fixture.
 
+On Debian, run `bash test/test-after-concrete-fixes/website-clone-directory.sh` as root to check same-account and cross-account clones with real `rsync` permissions and fixture database commands. The test also checks that redirected destinations are rejected before import. Pass `--normal-only` to compare successful clones against an earlier version without running the rejection cases.
+
 ## PHP web tests
 
 Keep PHP panel tests in [`test/web/`](web/). Run `php test/web/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.

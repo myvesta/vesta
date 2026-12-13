@@ -31,7 +31,7 @@ fi
 FROM_DOMAIN=$1
 TO_DOMAIN=$2
 
-user=$(/usr/local/vesta/bin/v-search-domain-owner "$FROM_DOMAIN")
+user=$(/usr/local/vesta/bin/v-search-domain-owner "$FROM_DOMAIN" web)
 if [ -z "$user" ]; then
     echo "Error: domain $FROM_DOMAIN does not exists"
     exit 2
@@ -43,6 +43,7 @@ source /etc/profile
 # Includes
 source /usr/local/vesta/func/main.sh
 source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/func/domain.sh
 source /usr/local/vesta/conf/vesta.conf
 
 FROM_DATABASE_NAME=''
@@ -155,7 +156,7 @@ CREATE_TO_USER=0
 CREATE_TO_DOMAIN=0
 
 if [ -z "$TO_USER" ]; then
-    TO_USER=$(/usr/local/vesta/bin/v-search-domain-owner "$TO_DOMAIN")
+    TO_USER=$(/usr/local/vesta/bin/v-search-domain-owner "$TO_DOMAIN" web)
     if [ -z "$TO_USER" ]; then
         TO_USER=$FROM_USER
         CREATE_TO_DOMAIN=1
@@ -169,14 +170,21 @@ else
     fi
 fi
 
-TO_FOLDER="/home/$TO_USER/web/$TO_DOMAIN/public_html"
+TO_DOCROOT="/home/$TO_USER/web/$TO_DOMAIN/public_html"
 CHECK_PUBLIC_SHTML=$(/usr/local/vesta/bin/v-list-web-domain "$TO_USER" "$TO_DOMAIN" | grep 'SSL:' | grep -c 'single')
 if [ $CHECK_PUBLIC_SHTML -eq 1 ]; then
-    TO_FOLDER="/home/$TO_USER/web/$TO_DOMAIN/public_shtml"
+    TO_DOCROOT="/home/$TO_USER/web/$TO_DOMAIN/public_shtml"
 fi
-if [ ! -z "$SITE_SUBFOLDER" ]; then
-    TO_FOLDER="$TO_FOLDER/$SITE_SUBFOLDER"
+if [[ "$SITE_SUBFOLDER" == '..' ]]; then
+    TO_FOLDER=${TO_DOCROOT%/*}
+else
+    case "/$SITE_SUBFOLDER/" in
+        */../*) check_result "$E_FORBIDEN" "Invalid clone subfolder $SITE_SUBFOLDER" ;;
+    esac
+    TO_FOLDER=$(realpath -ms -- "$TO_DOCROOT/$SITE_SUBFOLDER") || exit 1
 fi
+check_web_directory "$TO_DOCROOT" && check_web_directory "$TO_FOLDER" ||
+    check_result "$E_FORBIDEN" "Invalid clone destination $TO_FOLDER"
 
 TO_CONFIG_FILE_FULL_PATH="$TO_FOLDER/$FROM_CONFIG_FILE"
 
@@ -329,7 +337,7 @@ fi
 if [ $CREATE_TO_DOMAIN -eq 1 ]; then
     echo "=== Create domain $TO_DOMAIN"
     /usr/local/vesta/bin/v-add-domain "$TO_USER" "$TO_DOMAIN"
-    rm $TO_FOLDER/index.html
+    check_result $? "Cannot create clone domain $TO_DOMAIN"
 fi
 
 if [ $SHOULD_INSTALL_SSL -eq 1 ]; then
@@ -375,30 +383,47 @@ echo "=== Importing to database $TO_DATABASE_NAME"
 mysql $TO_DATABASE_NAME < $FROM_DATABASE_NAME.sql
 rm $FROM_DATABASE_NAME.sql
 
-EXCLUDE=''
+copy_options=(-a --delete)
 if [ ! -z "$EXCLUDE_UPLOADS" ]; then
-    EXCLUDE="--exclude '/wp-content/uploads/*'"
+    uploads='/wp-content/uploads/*'
     if [ ! -z "$SITE_SUBFOLDER" ] && [ "$SITE_SUBFOLDER" != ".." ]; then
-        EXCLUDE="--exclude '/$SITE_SUBFOLDER/wp-content/uploads/*'"
+        uploads="/$SITE_SUBFOLDER/wp-content/uploads/*"
     fi
+    copy_options+=(--exclude "$uploads")
+fi
+if [[ "$SITE_SUBFOLDER" == '..' ]]; then
+    copy_options+=(--exclude 'logs/*')
 fi
 
 echo "=== Copying files from $FROM_FOLDER/ to folder $TO_FOLDER/"
-if [ "$SITE_SUBFOLDER" != ".." ]; then
-    run="rsync -a --delete $EXCLUDE $FROM_FOLDER/ $TO_FOLDER/"
-    echo "====== Executing: $run"
-    eval $run
-else
-    run="rsync -a --delete $EXCLUDE --exclude 'logs/*' $FROM_FOLDER/ $TO_FOLDER/"
-    echo "====== Executing: $run"
-    eval $run
-fi
-echo "=== Chowning to $TO_USER:$TO_USER in folder $TO_FOLDER"
-chown -R $TO_USER:$TO_USER $TO_FOLDER
+(
+    check_web_directory "$TO_DOCROOT" || exit 1
+    if [[ ! -e "$TO_FOLDER" ]]; then
+        (enter_web_directory "${TO_FOLDER%/*}" &&
+            sudo -u "$TO_USER" -- mkdir -- "./${TO_FOLDER##*/}") || exit 1
+    fi
+    enter_web_directory "$TO_FOLDER" || exit 1
 
-replace_php_config_value "${FROM_DATABASE_NAME}" "${TO_DATABASE_NAME}" "$TO_CONFIG_FILE_FULL_PATH" "yes"
-replace_php_config_value "${FROM_DATABASE_USERNAME}" "${TO_DATABASE_USERNAME}" "$TO_CONFIG_FILE_FULL_PATH" "yes"
-replace_php_config_value "${FROM_DATABASE_PASSWORD}" "${TO_DATABASE_PASSWORD}" "$TO_CONFIG_FILE_FULL_PATH" "yes"
+    if [[ "$FROM_USER" == "$TO_USER" ]]; then
+        sudo -u "$TO_USER" -- rsync "${copy_options[@]}" -- "$FROM_FOLDER/" ./ || exit $?
+    else
+        # The administrator can copy private files between accounts. Start only
+        # the receiver as the destination user, using a local rsync transport.
+        VESTA_CLONE_RECEIVER="$TO_USER" rsync "${copy_options[@]}" \
+            --rsh='sh -c '\''shift; exec sudo -u "$VESTA_CLONE_RECEIVER" -- "$@"'\'' sh' \
+            -- "$FROM_FOLDER/" localhost:./ || exit $?
+    fi
+
+    sudo -u "$TO_USER" -- bash -c "$(declare -f replace_php_config_value)"'
+        config=$1
+        shift
+        replace_php_config_value "$1" "$2" "$config" &&
+        replace_php_config_value "$3" "$4" "$config" &&
+        replace_php_config_value "$5" "$6" "$config"
+    ' bash "./$FROM_CONFIG_FILE" "$FROM_DATABASE_NAME" "$TO_DATABASE_NAME" \
+        "$FROM_DATABASE_USERNAME" "$TO_DATABASE_USERNAME" "$FROM_DATABASE_PASSWORD" "$TO_DATABASE_PASSWORD"
+)
+check_result $? "Cannot copy files to $TO_FOLDER"
 
 if [ $CREATE_TO_DATABASE -eq 0 ] && [ $IT_IS_WP -eq 1 ] && [ -z "$SITE_SUBFOLDER" ]; then
     echo "=== Change database password for $TO_DATABASE_NAME"
@@ -407,14 +432,20 @@ fi
 
 echo "=== Replacing $FROM_DOMAIN to $TO_DOMAIN by searching in folder $TO_FOLDER"
 REGEXP_FROM_DOMAIN="${FROM_DOMAIN//\./\\.}"
-grep -rl "$REGEXP_FROM_DOMAIN" $TO_FOLDER | xargs sed -i "s#$REGEXP_FROM_DOMAIN#$TO_DOMAIN#g" > /dev/null 2>&1
+replace_clone_file_matches() (
+    enter_web_directory "$TO_FOLDER" || exit 1
+    sudo -u "$TO_USER" -- bash -c '
+        grep -rlZ -- "$1" . | xargs -0r sed -i -- "s#$1#$2#g"
+    ' bash "$1" "$2" > /dev/null 2>&1
+)
+replace_clone_file_matches "$REGEXP_FROM_DOMAIN" "$TO_DOMAIN"
 if [ "$FROM_USER" != "$TO_USER" ]; then
     echo "=== Replacing /home/$FROM_USER/ to /home/$TO_USER/ by searching in folder $TO_FOLDER"
-    grep -rl "/home/$FROM_USER/" $TO_FOLDER | xargs sed -i "s#/home/$FROM_USER/#/home/$TO_USER/#g" > /dev/null 2>&1
+    replace_clone_file_matches "/home/$FROM_USER/" "/home/$TO_USER/"
 fi
 if [ ! -z "$SEARCH_FOR_CONFIGS_DATABASE_NAME" ]; then
     echo "=== Replacing ${FROM_DATABASE_NAME} to ${TO_DATABASE_NAME} by searching in folder $TO_FOLDER [SEARCH_FOR_CONFIGS_DATABASE_NAME]"
-    grep -rl "${FROM_DATABASE_NAME}" $TO_FOLDER | xargs sed -i "s#${FROM_DATABASE_NAME}#${TO_DATABASE_NAME}#g" > /dev/null 2>&1
+    replace_clone_file_matches "$FROM_DATABASE_NAME" "$TO_DATABASE_NAME"
 fi
 if [ ! -z "$SEARCH_FOR_CONFIGS_DATABASE_USERNAME" ]; then
     DO_SEARCH_FOR_CONFIGS_DATABASE_USERNAME=1;
@@ -423,7 +454,7 @@ if [ ! -z "$SEARCH_FOR_CONFIGS_DATABASE_USERNAME" ]; then
     fi
     if [ $DO_SEARCH_FOR_CONFIGS_DATABASE_USERNAME -eq 1 ]; then
         echo "=== Replacing ${FROM_DATABASE_USERNAME} to ${TO_DATABASE_USERNAME} by searching in folder $TO_FOLDER [SEARCH_FOR_CONFIGS_DATABASE_USERNAME]"
-        grep -rl "${FROM_DATABASE_USERNAME}" $TO_FOLDER | xargs sed -i "s#${FROM_DATABASE_USERNAME}#${TO_DATABASE_USERNAME}#g" > /dev/null 2>&1
+        replace_clone_file_matches "$FROM_DATABASE_USERNAME" "$TO_DATABASE_USERNAME"
     fi
 fi
 
@@ -456,7 +487,8 @@ if [ -f "$user_ini" ]; then
     echo "Updating .user.ini with new path..."
 
     # Change path from old domain to new domain
-    sed -i "s|/home/.*/public_html|/home/$TO_USER/web/$TO_DOMAIN/public_html|g" $user_ini
+    (enter_web_directory "${user_ini%/*}" &&
+        sudo -u "$TO_USER" -- sed -i "s|/home/.*/public_html|/home/$TO_USER/web/$TO_DOMAIN/public_html|g" -- ./.user.ini)
 
     # Check if replacement was successful and update .user.ini
     if [ $? -eq 0 ]; then
