@@ -10,6 +10,8 @@ From the repository root, run the DNS test to verify that legacy TXT records wit
 bash test/test-after-concrete-fixes/dns-config-variables.sh
 ```
 
+Run `bash test/test-after-concrete-fixes/domain-owner.sh` to check domain ownership scopes in an isolated fixture with a stubbed web owner lookup.
+
 ## PHP web tests
 
 Keep PHP panel tests in [`test/web/`](web/). Run `php test/web/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.

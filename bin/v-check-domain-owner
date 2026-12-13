@@ -1,64 +1,70 @@
 #!/bin/bash
 # info: Check if the DOMAIN belongs to the USER account
-# options: USER DOMAIN
+# options: USER DOMAIN [web]
 #
-# This script returns '1' if the DOMAIN belongs to the USER account, otherwise it returns '0'
+# Print 1 for a match and 0 otherwise. The web scope requires a primary web
+# domain as stored in web.conf and agreement with the web tools' owner lookup.
 
 user=$1
 domain=$2
+scope=${3-any}
+domain_format='^[[:alnum:]][[:alnum:]-]*(\.[[:alnum:]-]+)*$'
 
-# Includes
-if [ -z "$VESTA" ]; then
-    VESTA='/usr/local/vesta'
+if [[ $# -lt 2 || $# -gt 3 || ! $user =~ ^[[:alnum:]][[:alnum:]_.-]*$ ||
+      ! $domain =~ ^[[:alnum:].-]+$ || ( $scope != any && $scope != web ) ]]; then
+    echo 0
+    exit 0
 fi
-source $VESTA/func/main.sh
 
-# Normalize/format domain
-format_domain
-domain_idn=$domain
-format_domain_idn
+source "${VESTA:-/usr/local/vesta}/func/main.sh" || { echo 0; exit 0; }
 
-# Default result
-result=0
+has_primary_domain() {
+    local field
+    [[ -f $1 ]] || return 1
+    while IFS=$' \t' read -r field _ || [[ -n $field ]]; do
+        [[ $field == "DOMAIN='$2'" ]] && return 0
+    done < "$1"
+    return 1
+}
 
-# Quick validations (non-fatal): ensure config exists
-user_conf_dir="$VESTA/data/users/$user"
-web_conf="$user_conf_dir/web.conf"
-dns_conf="$user_conf_dir/dns.conf"
-mail_conf="$user_conf_dir/mail.conf"
+has_web_alias() (
+    local line domain=$domain domain_idn=$domain_idn
+    [[ -f $web_conf ]] || return 1
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line == DOMAIN=\'* ]] || continue
+        unset ALIAS
+        parse_config_variables "$line" || continue
+        if [[ ,${ALIAS-}, == *",$domain,"* || ,${ALIAS-}, == *",$domain_idn,"* ]]; then
+            return 0
+        fi
+    done < "$web_conf"
+    return 1
+)
 
-if [ -f "$web_conf" ]; then
-    # Check primary domain
-    if grep -Fq "DOMAIN='$domain'" "$web_conf"; then
-        result=1
-    elif grep -Fq "DOMAIN='$domain_idn'" "$web_conf"; then
-        result=1
-    else
-        # Check aliases in user's web.conf
-        if grep -Fq "'$domain'" "$web_conf" || \
-           grep -Fq "'$domain_idn'" "$web_conf" || \
-           grep -Fq "'$domain," "$web_conf" || \
-           grep -Fq ",$domain," "$web_conf" || \
-           grep -Fq ",$domain'" "$web_conf" || \
-           grep -Fq "'$domain_idn," "$web_conf" || \
-           grep -Fq ",$domain_idn," "$web_conf" || \
-           grep -Fq ",$domain_idn'" "$web_conf"; then
-            result=1
+web_conf="$USER_DATA/web.conf"
+if [[ $scope == web ]]; then
+    # The action scripts use the submitted name for both the lookup and site path.
+    if [[ $domain =~ $domain_format ]] && has_primary_domain "$web_conf" "$domain" &&
+       owner=$("$BIN/v-search-domain-owner" "$domain") && [[ $owner == "$user" ]]; then
+        echo 1
+        exit 0
+    fi
+else
+    format_domain
+    if [[ $domain =~ $domain_format ]]; then
+        domain_idn=$domain
+        format_domain_idn
+        domain_idn=${domain_idn:-$domain}
+        if has_primary_domain "$web_conf" "$domain" ||
+           { [[ $domain_idn != "$domain" ]] && has_primary_domain "$web_conf" "$domain_idn"; } ||
+           has_primary_domain "$USER_DATA/dns.conf" "$domain" ||
+           has_primary_domain "$USER_DATA/mail.conf" "$domain" ||
+           has_web_alias; then
+            echo 1
+            exit 0
         fi
     fi
 fi
 
-if [ -f "$dns_conf" ]; then
-    if grep -Fq "DOMAIN='$domain'" "$dns_conf"; then
-        result=1
-    fi
-fi
-
-if [ -f "$mail_conf" ]; then
-    if grep -Fq "DOMAIN='$domain'" "$mail_conf"; then
-        result=1
-    fi
-fi
-
-echo "$result"
+echo 0
 exit 0
