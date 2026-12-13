@@ -976,7 +976,9 @@ is_format_valid() {
                 dvalue)         is_dns_record_format_valid "$arg";;
                 email)          is_email_format_valid "$arg" ;;
                 exp)            is_date_format_valid "$arg" ;;
-                extentions)     is_common_format_valid "$arg" 'extentions' ;;
+                extentions)     [[ $arg != *[[:cntrl:]]* ]] ||
+                                    check_result "$E_INVALID" 'invalid extentions format'
+                                is_common_format_valid "$arg" 'extentions' ;;
                 fname)          is_name_format_valid "$arg" "first name" ;;
                 ftp_password)   is_password_format_valid "$arg" ;;
                 ftp_user)       is_user_format_valid "$arg" "$arg_name" ;;

@@ -245,6 +245,13 @@ add_web_config() {
     domain_idn=$domain
     format_domain_idn
 
+    # Rebuilds can also supply extension lists from existing records.
+    local proxy_extensions=${PROXY_EXT//,/|}
+    proxy_extensions=${proxy_extensions//\\/\\\\}
+    proxy_extensions=${proxy_extensions//\//\\/}
+    proxy_extensions=${proxy_extensions//&/'\&'}
+    proxy_extensions=${proxy_extensions//$'\n'/$'\\\n'}
+
     cat $WEBTPL/$1/$WEB_BACKEND/$2 | \
         sed -e "s|%ip%|$local_ip|g" \
             -e "s|%domain%|$domain|g" \
@@ -261,7 +268,7 @@ add_web_config() {
             -e "s|%proxy_system%|$PROXY_SYSTEM|g" \
             -e "s|%proxy_port%|$PROXY_PORT|g" \
             -e "s|%proxy_ssl_port%|$PROXY_SSL_PORT|g" \
-            -e "s/%proxy_extentions%/${PROXY_EXT//,/|}/g" \
+            -e "s/%proxy_extentions%/$proxy_extensions/g" \
             -e "s|%user%|$user|g" \
             -e "s|%group%|$user|g" \
             -e "s|%home%|$HOMEDIR|g" \
