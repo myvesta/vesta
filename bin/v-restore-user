@@ -641,18 +641,17 @@ if [ "$mail" != 'no' ] && [ ! -z "$MAIL_SYSTEM" ]; then
         cp -f $tmpdir/mail/$domain/vesta/$domain.conf $USER_DATA/mail/
 
         # Rebuilding mail config
-        rebuild_mail_domain_conf
-
-        domain_idn=$domain
-        format_domain_idn
+        if ! rebuild_mail_domain_conf; then
+            rm -rf "$tmpdir"
+            error="Cannot prepare mail directory for $domain"
+            echo "$error" |$SENDMAIL -s "$subj" $email $notify
+            sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+            check_result "$E_FORBIDEN" "$error"
+        fi
 
         # Restoring emails
         if [ -e "$tmpdir/mail/$domain/accounts.tar.gz" ]; then
-            if ! (
-                enter_mail_domain_directory "$domain_idn" || exit 1
-                sudo -u "$user" -- bash -c 'chmod u+w . && exec tar -xzpf -' \
-                    < "$tmpdir/mail/$domain/accounts.tar.gz"
-            ); then
+            if ! restore_mail_accounts "$domain_idn" "$tmpdir/mail/$domain/accounts.tar.gz"; then
                 rm -rf $tmpdir
                 error="Can't unpack $domain mail account container"
                 echo "$error" |$SENDMAIL -s "$subj" $email $notify

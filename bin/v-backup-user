@@ -395,26 +395,50 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
             enter_mail_domain_directory "$domain_idn" || exit 1
             shopt -s nullglob
             accounts=()
+            linked_accounts=()
             for account in *; do
-                [[ ! -L "$account" && -d "$account" ]] || continue
+                [[ -L "$account" || -d "$account" ]] || continue
                 exclusion=$(printf '%s\n' "$MAIL" | tr ',' '\n' | grep -F "$domain:")
                 exclusion=$(printf '%s\n' "$exclusion" | tr ':' '\n' | grep -Fx -- "$account")
 
                 if [[ -z "$exclusion" && "$MAIL_SYSTEM" =~ exim ]]; then
-                    accounts+=("$account")
+                    if [[ -L "$account" ]]; then
+                        grep -Fq -- "ACCOUNT='$account'" "$USER_DATA/mail/$domain.conf" || continue
+                        (enter_mail_account_directory "$domain_idn" "$account") || continue
+                        linked_accounts+=("$account")
+                    else
+                        accounts+=("$account")
+                    fi
                 else
                     echo "$(date "+%F %T") excluding mail account $account" | \
                         tee -a "$BACKUP/$user.log"
                 fi
             done
 
-            if (( ${#accounts[@]} > 0 )); then
+            if (( ${#accounts[@]} + ${#linked_accounts[@]} > 0 )); then
                 set -o pipefail
-                if [[ -z "$EMPTY" ]]; then
+                archive="$tmpdir/mail/$domain/accounts.tar.gz"
+                if [[ -n "$EMPTY" ]]; then
+                    tar -cf - -T /dev/null | gzip > "$archive"
+                elif (( ${#linked_accounts[@]} == 0 )); then
                     sudo -u "$user" -- tar --no-unquote -cpf - -- "${accounts[@]}" | \
-                        gzip "-$BACKUP_GZIP" > "$tmpdir/mail/$domain/accounts.tar.gz"
+                        gzip "-$BACKUP_GZIP" > "$archive"
                 else
-                    tar -cf - -T /dev/null | gzip > "$tmpdir/mail/$domain/accounts.tar.gz"
+                    parts_dir=$(mktemp -d -- "$tmpdir/mail/$domain/.accounts.XXXXXX") || exit 1
+                    trap 'rm -rf -- "$parts_dir"' EXIT
+                    if (( ${#accounts[@]} > 0 )); then
+                        sudo -u "$user" -- tar --no-unquote -cpf - -- "${accounts[@]}" > "$parts_dir/accounts.tar" || exit 1
+                    else
+                        tar -cf "$parts_dir/accounts.tar" -T /dev/null || exit 1
+                    fi
+                    parts=()
+                    for account in "${linked_accounts[@]}"; do
+                        part="$parts_dir/${#parts[@]}.tar"
+                        archive_linked_mail_account "$domain_idn" "$account" > "$part" || exit 1
+                        parts+=("$part")
+                    done
+                    tar -Af "$parts_dir/accounts.tar" -- "${parts[@]}" &&
+                        gzip "-$BACKUP_GZIP" < "$parts_dir/accounts.tar" > "$archive"
                 fi
             fi
         ) || {

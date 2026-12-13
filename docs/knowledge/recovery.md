@@ -25,6 +25,8 @@ The default local directory is `/backup`. Check `BACKUP`, `OVERRIDE_BACKUP_PATH`
 | `./web/<domain>/vesta/web.conf`, `conf/` and `domain_data.tar.gz` under that domain | Per-site record, service configuration and site payload |
 | `./dns/<domain>/vesta/` | Zone row and the domain's record file |
 | `./mail/<domain>/vesta/` and `./mail/<domain>/accounts.tar.gz` | Domain and account settings, related keys and mailbox data where included |
+
+Mail backups store data from an approved HDD mailbox link under the mailbox name in `accounts.tar.gz`. Restore into an existing approved link writes inside its verified destination and preserves the link. On a fresh layout the same archive can restore into ordinary local directories. See the [secondary mail storage rules](services.md#mail).
 | `./db/<database>/vesta/db.conf` and `<database>.<type>.sql.gz` under that database | Database definition and SQL dump |
 | `./cron/cron.conf` | Stored jobs for subsequent synchronization |
 | `./user_dir/<name>.tar.gz` | Additional selected home entries |

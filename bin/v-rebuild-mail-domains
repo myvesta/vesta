@@ -52,7 +52,7 @@ fi
 
 # Starting loop
 for domain in $(search_objects 'mail' 'SUSPENDED' "*" 'DOMAIN'); do
-    rebuild_mail_domain_conf
+    rebuild_mail_domain_conf || check_result "$E_FORBIDEN" "Cannot prepare mail directory for $domain"
 done
 
 

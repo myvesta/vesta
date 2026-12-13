@@ -29,15 +29,111 @@ enter_web_directory() {
     fi
 }
 
-# The mail tree can also live on the panel's secondary mail disk.
-enter_mail_domain_directory() {
-    local directory="$HOMEDIR/$user/mail/$1"
-    cd -P -e -- "$directory" || return 1
-    if [[ "$PWD" != "$directory" && "$PWD" != "/hdd$directory" ]]; then
-        printf 'Error: refusing redirected mail directory %s\n' "$directory" >&2
+# Enter one component from a verified parent. Check both the literal link target
+# and the physical working directory before operating on the opened directory.
+enter_mail_storage_component() {
+    local name=$1 hdd_directory=$2 target expected
+    case "$name" in ''|.|..|*/*) return 1 ;; esac
+    expected="$PWD/$name"
+
+    if IFS= read -r -d '' target < <(readlink -z -- "./$name"); then
+        if [[ "$target" != "$hdd_directory" && "$target" != "${3:-$hdd_directory}" ]]; then
+            printf 'Error: refusing symbolic link %s\n' "$expected" >&2
+            return 1
+        fi
+        expected=$hdd_directory
+    fi
+
+    cd -P -e -- "./$name" || return 1
+    if [[ "$PWD" != "$expected" ]]; then
+        printf 'Error: refusing redirected mail directory %s\n' "$expected" >&2
         return 1
     fi
 }
+
+enter_mail_storage_root() {
+    local home="${HOMEDIR%/}/$user" hdd_root="/hdd/home/$user/mail"
+    cd -P -e -- "$home" && [[ "$PWD" == "$home" ]] &&
+        enter_mail_storage_component mail "$hdd_root" "$hdd_root/"
+}
+
+enter_mail_domain_directory() {
+    enter_mail_storage_root && enter_mail_storage_component "$1" "/hdd/home/$user/mail/$1"
+}
+
+# The caller must already be inside the verified mail domain directory.
+enter_mail_account_directory() {
+    enter_mail_storage_component "$2" "/hdd/home/$user/mail/$1/$2"
+}
+
+# Create storage, or use an existing directory behind an approved HDD link.
+# Rebuilds can also reuse an existing local directory.
+prepare_mail_storage_directory() (
+    local mode=$1 operation=$2 domain=$3 name=$3 hdd_directory="/hdd/home/$user/mail/$3"
+    if (( $# == 4 )); then
+        enter_mail_domain_directory "$domain" || return 1
+        name=$4
+        hdd_directory+=/$name
+    else
+        enter_mail_storage_root || return 1
+    fi
+    case "$name" in ''|.|..|*/*) return 1 ;; esac
+
+    if [[ ! -L "./$name" ]] && { [[ "$operation" == new ]] || [[ ! -d "./$name" ]]; }; then
+        umask 077
+        mkdir -- "./$name" || return 1
+    fi
+    enter_mail_storage_component "$name" "$hdd_directory" &&
+        chmod "$mode" -- . && chown -h -- "$user:mail" .
+)
+
+# Archive the contents under the mailbox name without following nested links.
+archive_linked_mail_account() (
+    local domain=$1 account=$2 prefix=$2
+    enter_mail_account_directory "$domain" "$account" || return 1
+    prefix=${prefix//\\/\\\\}
+    prefix=${prefix//&/\\&}
+    prefix=${prefix//#/\\#}
+    sudo -u "$user" -- tar --no-unquote --transform="flags=rh;s#^\\.#$prefix#" -cpf - -- .
+)
+
+restore_mail_accounts() (
+    local domain=$1 archive=$2 account members member strip_count
+    local -a linked=() exclusions=()
+    enter_mail_domain_directory "$domain" || return 1
+    shopt -s nullglob
+    for account in *; do
+        [[ -L "./$account" ]] && linked+=("$account")
+    done
+
+    if (( ${#linked[@]} > 0 )); then
+        set -o pipefail
+        members=$(tar --quoting-style=escape -tzf "$archive" | awk -F/ '
+            $1 == "." && length($2) { print "./" $2; next }
+            length($1) { print $1 }
+        ' | sort -u) || return 1
+
+        for account in "${linked[@]}"; do
+            if grep -Fxq -- "$account" <<< "$members"; then
+                member=$account
+                strip_count=1
+            elif grep -Fxq -- "./$account" <<< "$members"; then
+                member=./$account
+                strip_count=2
+            else
+                continue
+            fi
+            (
+                enter_mail_account_directory "$domain" "$account" &&
+                    sudo -u "$user" -- tar --no-unquote -xzpf - --strip-components="$strip_count" -- "$member" < "$archive"
+            ) || return 1
+            exclusions+=( "--exclude=$account" "--exclude=./$account" )
+        done
+    fi
+
+    sudo -u "$user" -- bash -c 'chmod u+w . && exec tar -xzpf - "$@"' \
+        bash --anchored --no-wildcards "${exclusions[@]}" < "$archive"
+)
 
 # Work in a verified stats directory and perform filesystem changes as its owner.
 write_web_stats() (

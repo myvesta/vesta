@@ -45,21 +45,17 @@ is_object_valid 'user' 'USER' "$user"
 is_object_unsuspended 'user' 'USER' "$user"
 is_domain_new 'mail' "$domain"
 is_package_full 'MAIL_DOMAINS'
-# Allow mail symlink to HDD
-check_symlink=1
-symlink=$(readlink $HOMEDIR/$user/mail)
-if [ "$symlink" = "/hdd/home/$user/mail" ]; then
-    check_symlink=0
-fi
-
-if [ $check_symlink -eq 1 ]; then
-    is_dir_symlink $HOMEDIR/$user/mail
-fi
 
 
 #----------------------------------------------------------#
 #                       Action                             #
 #----------------------------------------------------------#
+
+# Create the mail directory before publishing the domain in the panel or Exim.
+if [[ "$MAIL_SYSTEM" =~ exim ]]; then
+    prepare_mail_storage_directory 770 new "$domain_idn"
+    check_result $? "Cannot create mail directory for $domain" "$E_FORBIDEN"
+fi
 
 # Generating timestamp
 time_n_date=$(date +'%T %F')
@@ -87,7 +83,6 @@ chmod 660 $USER_DATA/mail.conf
 # Building exim configs
 if [[ "$MAIL_SYSTEM" =~ exim ]]; then
     mkdir $HOMEDIR/$user/conf/mail/$domain
-    mkdir $HOMEDIR/$user/mail/$domain_idn
     touch $HOMEDIR/$user/conf/mail/$domain/aliases
     touch $HOMEDIR/$user/conf/mail/$domain/passwd
     touch $HOMEDIR/$user/conf/mail/$domain/fwd_only
@@ -115,13 +110,11 @@ if [[ "$MAIL_SYSTEM" =~ exim ]]; then
     chmod 771 $HOMEDIR/$user/conf/mail/$domain
     chmod 660 $HOMEDIR/$user/conf/mail/$domain/*
     chmod 771 /etc/$MAIL_SYSTEM/domains/$domain_idn
-    chmod 770 $HOMEDIR/$user/mail/$domain_idn
 
     # Set ownership
     chown -R $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain
     chown -R dovecot:mail $HOMEDIR/$user/conf/mail/$domain/passwd
     chown $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain/accounts
-    chown $user:mail $HOMEDIR/$user/mail/$domain_idn
 fi
 
 # Adding dkim dns records

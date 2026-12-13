@@ -12,6 +12,8 @@ bash test/test-after-concrete-fixes/dns-config-variables.sh
 
 Run `bash test/test-after-concrete-fixes/domain-owner.sh` to check domain ownership scopes in an isolated fixture with a stubbed web owner lookup.
 
+Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check direct HDD links at the mail, domain and mailbox levels, rejection of mismatched and indirect targets, and archive round trips for linked mailboxes in an isolated fixture.
+
 Run `bash test/test-after-concrete-fixes/proxy-extensions.sh` to check proxy extension validation and HTTP and HTTPS template rendering in an isolated fixture.
 
 ## PHP web tests
