@@ -17,16 +17,19 @@ check_web_directory() {
     done
 }
 
-enter_web_directory() {
-    local directory=$1
-    check_web_directory "$directory" || return 1
-    cd -P -e -- "$directory" || return 1
-
-    # Check the physical working directory in case a component changed during cd.
-    if [ "$PWD" != "$directory" ]; then
-        printf 'Error: directory changed while entering %s\n' "$directory" >&2
+# Bash 5.0 can report failure for cd -P -e after a successful directory change.
+enter_physical_directory() {
+    local directory=$1 expected=$2 physical
+    cd -P -- "$directory" || return 1
+    if ! IFS= read -r -d '' physical < <(realpath -e -z -- .) ||
+        [[ "$physical" != "$expected" ]]; then
+        printf 'Error: physical directory does not match %s\n' "$expected" >&2
         return 1
     fi
+}
+
+enter_web_directory() {
+    check_web_directory "$1" && enter_physical_directory "$1" "$1"
 }
 
 # Enter one component from a verified parent. Check both the literal link target
@@ -44,16 +47,12 @@ enter_mail_storage_component() {
         expected=$hdd_directory
     fi
 
-    cd -P -e -- "./$name" || return 1
-    if [[ "$PWD" != "$expected" ]]; then
-        printf 'Error: refusing redirected mail directory %s\n' "$expected" >&2
-        return 1
-    fi
+    enter_physical_directory "./$name" "$expected"
 }
 
 enter_mail_storage_root() {
     local home="${HOMEDIR%/}/$user" hdd_root="/hdd/home/$user/mail"
-    cd -P -e -- "$home" && [[ "$PWD" == "$home" ]] &&
+    enter_physical_directory "$home" "$home" &&
         enter_mail_storage_component mail "$hdd_root" "$hdd_root/"
 }
 

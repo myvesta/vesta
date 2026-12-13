@@ -73,6 +73,13 @@ check_created() {
 }
 
 check_created primary.example.test "$home/mail"
+ln -s -- "$home" "$HOMEDIR/redirected-home"
+if (user=redirected-home; enter_mail_storage_root); then
+    printf 'Expected the mail storage helper to reject a redirected home\n' >&2
+    exit 1
+fi
+printf 'OK: redirected home rejected before entering mail storage\n'
+
 mv -- "$home/mail" "$home/primary-mail"
 ln -s -- "$disk" "$home/mail"
 check_created secondary.example.test "$disk"

@@ -35,6 +35,8 @@ A name can participate in several independent services. [v-add-domain](../../bin
 
 The storage helpers accept direct links from `mail`, a domain directory, or a mailbox directory to the corresponding `/hdd/home/<user>/mail`, `/hdd/home/<user>/mail/<domain>`, or `/hdd/home/<user>/mail/<domain>/<account>` directory. The `mail` link can include a trailing slash. Use the ASCII storage name for an internationalized domain. Each link must point to the same user, domain and account at its level. The physical working directory must also match the expected location.
 
+The shared `enter_physical_directory` helper uses `cd -P` and checks the physical path with `realpath` from the entered directory. Debian 10 ships a Bash 5.0 build where `cd -P -e` can return a failure after a successful directory change.
+
 `v-add-mail-domain`, `v-add-mail-account` and `v-rebuild-mail-domains` apply modes `770` for domains and `700` for newly registered mailboxes, with ownership `<user>:mail`, from inside the verified directory. Registration accepts an existing directory behind an approved HDD link. An existing unlinked directory stops registration with `E_FORBIDEN`. Rebuilds can reuse an existing unlinked domain directory.
 
 When adding a mailbox property, compare the add/change/list commands with `rebuild_mail_domain_conf` and [restore](../../bin/v-restore-user). Check delivery as well as the account list. Alias, forwarding, forward-only and autoreply settings have different effects. For message operations see [doveadm search](../../bin/v-search-mails-doveadm) and [move](../../bin/v-move-mails-doveadm) for date, folder and preview options.
