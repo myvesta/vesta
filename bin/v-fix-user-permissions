@@ -19,7 +19,7 @@ fi
 user=$1
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 #----------------------------------------------------------#
 #                    Verifications                         #

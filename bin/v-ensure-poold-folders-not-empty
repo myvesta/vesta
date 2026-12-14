@@ -10,8 +10,8 @@
 #----------------------------------------------------------#
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
 
 
 #----------------------------------------------------------#

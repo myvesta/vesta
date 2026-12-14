@@ -35,11 +35,11 @@ fi
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/ip.sh
-source $VESTA/func/db.sh
-source $VESTA/func/rebuild.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/ip.sh
+source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/func/rebuild.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Set backup directory if vesta.conf set it to an empty string
 if [ "$BACKUP" = "" ]; then
@@ -80,7 +80,7 @@ EOF
 # FTP backup download function
 ftp_download() {
     echo "Downloading ftp backup $1"
-    source $VESTA/conf/ftp.backup.conf
+    source /usr/local/vesta/conf/ftp.backup.conf
     if [ -z "$PORT" ]; then
         PORT='21'
     fi
@@ -151,7 +151,7 @@ EOF
 # SFTP backup download function
 sftp_download() {
     echo "Downloading sftp backup $1"
-    source $VESTA/conf/sftp.backup.conf
+    source /usr/local/vesta/conf/sftp.backup.conf
     if [ -z "$PORT" ]; then
         PORT='22'
     fi
@@ -167,7 +167,7 @@ sftp_download() {
 # Google backup download function
 google_download() {
     echo "Downloading google backup $1"
-    source $VESTA/conf/google.backup.conf
+    source /usr/local/vesta/conf/google.backup.conf
     gsutil="$VESTA/3rdparty/gsutil/gsutil"
     export BOTO_CONFIG="$VESTA/conf/.google.backup.boto"
     ${gsutil} cp gs://$BUCKET/$BPATH/$1 $BACKUP/ > /dev/null 2>&1

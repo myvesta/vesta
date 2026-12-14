@@ -12,6 +12,8 @@ mkdir -p "$VESTA"/{bin,func} "$data"
 sed 's@^source /usr/local/vesta/func/error.sh$@source "$VESTA/func/error.sh"@' \
     "$repo/func/main.sh" > "$VESTA/func/main.sh"
 cp "$repo/func/error.sh" "$VESTA/func/"
+sed -E 's@^([[:blank:]]*source[[:blank:]]+"?)/usr/local/vesta/@\1$VESTA/@' \
+    "$repo/bin/v-check-domain-owner" > "$VESTA/bin/v-check-domain-owner"
 
 cat > "$VESTA/bin/v-search-domain-owner" <<'EOF'
 #!/usr/bin/env bash
@@ -41,7 +43,7 @@ printf "DOMAIN='mail.example.test'\n" > "$data/mail.conf"
 expect_owner() {
     local expected=$1 actual status=0
     shift
-    actual=$(bash "$repo/bin/v-check-domain-owner" "$@") || status=$?
+    actual=$(bash "$VESTA/bin/v-check-domain-owner" "$@") || status=$?
     if [[ $actual != "$expected" || $status != 0 ]]; then
         printf 'Expected ownership %s and exit 0 for %s. Got %s and exit %s.\n' \
             "$expected" "$*" "$actual" "$status" >&2

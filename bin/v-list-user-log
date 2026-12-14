@@ -15,7 +15,7 @@ format=${2-shell}
 limit=${3-300}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON escaping (bez dodatnih zavisnosti)
 json_escape() {

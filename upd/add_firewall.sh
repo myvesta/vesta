@@ -9,7 +9,7 @@ if [ ! -e "$VESTA/data/firewall" ]; then
         $VESTA/data/firewall/
     chmod 660 $VESTA/data/firewall/*
 
-    source $VESTA/conf/vesta.conf
+    source /usr/local/vesta/conf/vesta.conf
     if [ -z "$FIREWALL_SYSTEM" ]; then
         echo "FIREWALL_SYSTEM='iptables'" \
             >> $VESTA/conf/vesta.conf

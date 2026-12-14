@@ -17,7 +17,7 @@ sysctl="/sbin/sysctl"
 # Includes
 source /etc/profile.d/vesta.sh
 source /usr/local/vesta/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#

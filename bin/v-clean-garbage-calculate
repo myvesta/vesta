@@ -15,8 +15,8 @@ if [ "$whoami" != "root" ]; then
 fi
 
 # Includes
-source "${VESTA:-/usr/local/vesta}/func/main.sh"
-source "$VESTA/conf/vesta.conf"
+source "/usr/local/vesta/func/main.sh"
+source "/usr/local/vesta/conf/vesta.conf"
 
 #----------------------------------------------------------#
 #                       Action                             #

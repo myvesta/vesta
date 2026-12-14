@@ -23,7 +23,7 @@ json_list() {
         if [ $i -gt 1 ]; then
             echo ","
         fi
-        source $VESTA/data/users/$USER/user.conf
+        source /usr/local/vesta/data/users/$USER/user.conf
         echo -n '    "'$USER'": {
         "FNAME": "'$FNAME'",
         "LNAME": "'$LNAME'",
@@ -92,7 +92,7 @@ shell_list() {
         if [ ! -f "$VESTA/data/users/$USER/user.conf" ]; then
             continue;
         fi
-        source $VESTA/data/users/$USER/user.conf
+        source /usr/local/vesta/data/users/$USER/user.conf
         echo -n "$USER $PACKAGE $U_WEB_DOMAINS $U_DNS_DOMAINS $U_MAIL_DOMAINS"
         echo " $U_DATABASES $U_DISK $U_BANDWIDTH $SUSPENDED $DATE"
     done < <(grep '@' /etc/passwd |cut -f1 -d:)
@@ -104,7 +104,7 @@ plain_list() {
         if [ ! -f "$VESTA/data/users/$USER/user.conf" ]; then
             continue;
         fi
-        source $VESTA/data/users/$USER/user.conf
+        source /usr/local/vesta/data/users/$USER/user.conf
         echo -ne "$USER\t$FNAME\t$LNAME\t$PACKAGE\t$WEB_TEMPLATE\t"
         echo -ne "$BACKEND_TEMPLATE\t$PROXY_TEMPLATE\t$DNS_TEMPLATE\t"
         echo -ne "$WEB_DOMAINS\t$WEB_ALIASES\t$DNS_DOMAINS\t$DNS_RECORDS\t"
@@ -139,7 +139,7 @@ csv_list() {
         if [ ! -f "$VESTA/data/users/$USER/user.conf" ]; then
             continue;
         fi
-        source $VESTA/data/users/$USER/user.conf
+        source /usr/local/vesta/data/users/$USER/user.conf
         echo -n "$USER,\"$FNAME\",\"$LNAME\",$PACKAGE,$WEB_TEMPLATE,"
         echo -n "$BACKEND_TEMPLATE,$PROXY_TEMPLATE,$DNS_TEMPLATE,"
         echo -n "$WEB_DOMAINS,$WEB_ALIASES,$DNS_DOMAINS,$DNS_RECORDS,"

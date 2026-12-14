@@ -12,13 +12,17 @@ export sql_log="$fixture/sql.log"
 user=fixture
 data="$VESTA/data/users/$user"
 password_file="$fixture/password"
-mkdir -p "$VESTA"/{conf,func,log} "$fixture/clients" "$data" "$fixture/tmp"
+mkdir -p "$VESTA"/{bin,conf,func,log} "$fixture/clients" "$data" "$fixture/tmp"
 export TMPDIR="$fixture/tmp"
 
 sed 's@^source /usr/local/vesta/func/error.sh$@source "$VESTA/func/error.sh"@' \
     "$source_dir/func/main.sh" > "$VESTA/func/main.sh"
 sed 's@/tmp/e.psql@"$TMPDIR/e.psql"@g' "$source_dir/func/db.sh" > "$VESTA/func/db.sh"
 cp "$source_dir/func/"{error,rebuild}.sh "$VESTA/func/"
+for command in v-add-database v-change-database-password v-change-database-user; do
+    sed -E 's@^([[:blank:]]*source[[:blank:]]+"?)/usr/local/vesta/@\1$VESTA/@' \
+        "$source_dir/bin/$command" > "$VESTA/bin/$command"
+done
 
 cat > "$fixture/clients/mysql" <<'EOF'
 #!/usr/bin/env bash
@@ -54,7 +58,7 @@ chmod +x "$fixture/clients/"{mysql,psql}
 printf "DB_SYSTEM='mysql,pgsql'\n" > "$VESTA/conf/vesta.conf"
 
 run_command() {
-    bash "$source_dir/bin/$1" "$user" "${@:2}"
+    bash "$VESTA/bin/$1" "$user" "${@:2}"
 }
 
 assert_invalid() {

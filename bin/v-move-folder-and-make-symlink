@@ -22,7 +22,7 @@ TOFOLDER=$2
 echo "Executing: v-move-folder-and-make-symlink $1 $2"
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 #----------------------------------------------------------#
 #                    Verifications                         #

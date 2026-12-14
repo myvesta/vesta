@@ -16,9 +16,9 @@ auth_user=$3
 password=$4; HIDE=4
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Defining htpasswd file
 htpasswd="$HOMEDIR/$user/conf/web/$WEB_SYSTEM.$domain.htpasswd"

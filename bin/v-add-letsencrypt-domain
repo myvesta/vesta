@@ -24,9 +24,9 @@ fi
 deb_release=$(cat /etc/debian_version | tr "." "\n" | head -n1)
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_identifier_idn() {

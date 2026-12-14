@@ -14,10 +14,10 @@
 ip=$1
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/ip.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/ip.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
@@ -36,7 +36,7 @@ is_ip_key_empty '$U_SYS_USERS'
 #----------------------------------------------------------#
 
 # Import ip variables
-source $VESTA/data/ips/$ip
+source /usr/local/vesta/data/ips/$ip
 cidr=$(convert_netmask $NETMASK)
 
 # Checking main ip on the interface

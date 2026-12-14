@@ -24,7 +24,7 @@ if [ ! -z "$1" ]; then
     str="$str CMD='sudo $cmd2' TIME='04:39:26' DATE='2016-06-24'"
     if [ -z "$(grep $cmd2 $cron)" ]; then
         echo "$str" >> $cron
-        source $VESTA/func/main.sh
+        source /usr/local/vesta/func/main.sh
         sync_cron_jobs
         $BIN/v-restart-cron
     fi
@@ -54,7 +54,7 @@ fi
 
 # Cleaning up cron jobs
 if [ ! -z "$(grep $cmd2 $cron)" ]; then
-    source $VESTA/func/main.sh
+    source /usr/local/vesta/func/main.sh
     sed -i "/JOB='777' /d" $cron
     sync_cron_jobs
     $BIN/v-restart-cron

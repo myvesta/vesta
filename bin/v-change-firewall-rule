@@ -23,8 +23,8 @@ protocol=$(echo $protocol|tr '[:lower:]' '[:upper:]')
 comment=$6
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Sort function
 sort_fw_rules() {

@@ -15,11 +15,11 @@ user=$1
 restart=$2
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/db.sh
-source $VESTA/func/ip.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/func/ip.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#

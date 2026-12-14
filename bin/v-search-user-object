@@ -16,7 +16,7 @@ format=${3-shell}
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 
 # Json list function
 json_list_search() {

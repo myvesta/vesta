@@ -14,7 +14,7 @@ TYPE=$1
 # Includes
 source /etc/profile
 source /usr/local/vesta/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#

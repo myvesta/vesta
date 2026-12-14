@@ -5,7 +5,7 @@ echo "=== Starting test-restore.sh ==="
 
 source /usr/local/vesta/func/main.sh || exit $?
 source /usr/local/vesta/test/functions.sh || exit $?
-source "$VESTA/conf/vesta.conf" || fail_test "Could not load $VESTA/conf/vesta.conf"
+source "/usr/local/vesta/conf/vesta.conf" || fail_test "Could not load /usr/local/vesta/conf/vesta.conf"
 export PATH="$BIN:$PATH"
 
 hostname=$(hostname)

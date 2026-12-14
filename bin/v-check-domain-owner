@@ -16,7 +16,7 @@ if [[ $# -lt 2 || $# -gt 3 || ! $user =~ ^[[:alnum:]][[:alnum:]_.-]*$ ||
     exit 0
 fi
 
-source "${VESTA:-/usr/local/vesta}/func/main.sh" || { echo 0; exit 0; }
+source "/usr/local/vesta/func/main.sh" || { echo 0; exit 0; }
 
 has_primary_domain() {
     local field

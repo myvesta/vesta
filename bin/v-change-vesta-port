@@ -22,7 +22,7 @@ if [ -z "$oldport" ]; then
 fi
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 #----------------------------------------------------------#
 #                    Verifications                         #

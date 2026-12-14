@@ -17,10 +17,10 @@ user=$1
 notify=${2-no}
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/db.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/conf/vesta.conf
 
 if [ ! -z "$NOW" ]; then
     BACKUP_LA_LIMIT=50
@@ -714,7 +714,7 @@ ftp_backup() {
     fi
 
     # Parse config
-    source $VESTA/conf/ftp.backup.conf
+    source /usr/local/vesta/conf/ftp.backup.conf
 
     # Set default port
     if [ -z "$(grep 'PORT=' $VESTA/conf/ftp.backup.conf)" ]; then
@@ -895,7 +895,7 @@ sftp_backup() {
     fi
 
     # Parse config
-    source $VESTA/conf/sftp.backup.conf
+    source /usr/local/vesta/conf/sftp.backup.conf
 
     # Set default port
     if [ -z "$(grep 'PORT=' $VESTA/conf/sftp.backup.conf)" ]; then
@@ -1001,7 +1001,7 @@ sftp_backup() {
 google_backup() {
 
     # Defining google settings
-    source $VESTA/conf/google.backup.conf
+    source /usr/local/vesta/conf/google.backup.conf
     gsutil="$VESTA/3rdparty/gsutil/gsutil"
     export BOTO_CONFIG="$VESTA/conf/.google.backup.boto"
 

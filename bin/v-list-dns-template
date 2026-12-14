@@ -15,7 +15,7 @@ format=${2-shell}
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/func/domain.sh
+source /usr/local/vesta/func/domain.sh
 
 # JSON list function
 json_list() {

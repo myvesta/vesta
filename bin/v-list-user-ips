@@ -14,7 +14,7 @@ user=$1
 format=${2-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {
@@ -22,7 +22,7 @@ json_list() {
     ip_count=$(echo "$ips" |wc -l)
     i=1
     for IP in $ips; do
-        source $VESTA/data/ips/$IP
+        source /usr/local/vesta/data/ips/$IP
         echo -n '    "'$IP'": {
         "OWNER": "'$OWNER'",
         "STATUS": "'$STATUS'",
@@ -44,7 +44,7 @@ shell_list() {
     echo "IP  NAT  OWNER   STATUS   NAME"
     echo "--  ---  -----   ------   ---"
     for IP in $ips; do
-        source $VESTA/data/ips/$IP
+        source /usr/local/vesta/data/ips/$IP
         if [ -z "$NAT" ]; then
             NAT='no'
         fi
@@ -58,7 +58,7 @@ shell_list() {
 # PLAIN list function
 plain_list() {
     for IP in $ips; do
-        source $VESTA/data/ips/$IP
+        source /usr/local/vesta/data/ips/$IP
         echo -e "$IP\t$OWNER\t$STATUS\t$NAME\t$NAT"
     done
 }
@@ -67,7 +67,7 @@ plain_list() {
 csv_list() {
     echo "IP,OWNER,STATUS,NAME,NAT"
     for IP in $ips; do
-        source $VESTA/data/ips/$IP
+        source /usr/local/vesta/data/ips/$IP
         echo "$IP,$OWNER,$STATUS,$NAME,$NAT"
     done
 }

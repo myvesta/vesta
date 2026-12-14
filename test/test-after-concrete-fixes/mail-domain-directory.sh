@@ -17,18 +17,19 @@ disk="$secondary_mount/$user/mail"
 routes="$VESTA/etc/exim4/domains"
 mkdir -p "$VESTA"/{bin,conf,func,log} "$home"/{conf/mail,mail} "$disk" "$data/mail" "$routes"
 
-# Redirect local home and Exim paths into the fixture.
+# Redirect includes, local home and Exim paths into the fixture.
+fixture_include='s@^([[:blank:]]*source[[:blank:]]+"?)/usr/local/vesta/@\1$VESTA/@'
 sed -e 's@^HOMEDIR=.*@HOMEDIR="$VESTA/home"@' \
     -e 's@^source /usr/local/vesta/func/error.sh$@source "$VESTA/func/error.sh"@' \
     "$source_dir/func/main.sh" > "$VESTA/func/main.sh"
 cp "$source_dir/func/"{error,domain}.sh "$VESTA/func/"
-sed 's@/etc/\$MAIL_SYSTEM/domains@$VESTA/etc/$MAIL_SYSTEM/domains@g' \
+sed -E -e "$fixture_include" -e 's@/etc/\$MAIL_SYSTEM/domains@$VESTA/etc/$MAIL_SYSTEM/domains@g' \
     "$source_dir/bin/v-add-mail-domain" > "$VESTA/bin/v-add-mail-domain"
-sed 's@/usr/local/vesta/bin/v-get-debian-version@"$BIN/v-get-debian-version"@' \
+sed -E -e "$fixture_include" -e 's@/usr/local/vesta/bin/v-get-debian-version@"$BIN/v-get-debian-version"@' \
     "$source_dir/bin/v-add-mail-account" > "$VESTA/bin/v-add-mail-account"
 sed 's@/etc/\$MAIL_SYSTEM/domains@$VESTA/etc/$MAIL_SYSTEM/domains@g' \
     "$source_dir/func/rebuild.sh" > "$VESTA/func/rebuild.sh"
-cp "$source_dir/bin/v-rebuild-mail-domains" "$VESTA/bin/"
+sed -E "$fixture_include" "$source_dir/bin/v-rebuild-mail-domains" > "$VESTA/bin/v-rebuild-mail-domains"
 
 cat > "$VESTA/bin/chown" <<'EOF'
 #!/usr/bin/env bash

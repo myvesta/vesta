@@ -24,16 +24,17 @@ mkdir -p "$VESTA"/{bin,conf,func,log} "$data" "$(dirname "$ip_record")" \
     "$logs" "$(dirname "$apache")" "$(dirname "$nginx")"
 
 # Redirect filesystem paths and stub the operations that need real accounts or services.
+fixture_include='s@^([[:blank:]]*source[[:blank:]]+"?)/usr/local/vesta/@\1$VESTA/@'
 sed -e 's@^HOMEDIR=.*@HOMEDIR="$VESTA/home"@' \
     -e 's@^source /usr/local/vesta/func/error.sh$@source "$VESTA/func/error.sh"@' \
     "$source_dir/func/main.sh" > "$VESTA/func/main.sh"
 sed 's@/etc/\$1/conf.d/vesta.conf@"$VESTA/etc/$1/conf.d/vesta.conf"@g' \
     "$source_dir/func/domain.sh" > "$VESTA/func/domain.sh"
 cp "$source_dir/func/"{ip,error}.sh "$VESTA/func/"
-sed 's@/var/log/@$VESTA/var/log/@g' "$source_dir/bin/v-add-web-domain" > "$VESTA/bin/v-add-web-domain"
-cp "$source_dir/bin/"v-update-web-domain{,s}-disk "$VESTA/bin/"
-for command in v-list-web-domain v-list-web-domains; do
-    sed 's@^source /usr/local/vesta/func/main.sh$@source "$VESTA/func/main.sh"@' \
+sed -E -e "$fixture_include" -e 's@/var/log/@$VESTA/var/log/@g' \
+    "$source_dir/bin/v-add-web-domain" > "$VESTA/bin/v-add-web-domain"
+for command in v-list-web-domain v-list-web-domains v-update-web-domain-disk v-update-web-domains-disk; do
+    sed -E "$fixture_include" \
         "$source_dir/bin/$command" > "$VESTA/bin/$command"
 done
 printf '#!/usr/bin/env bash\n[[ $1 == -u && $2 == fixture ]] || exit 1\nshift 2\nexec "$@"\n' > "$VESTA/bin/sudo"

@@ -15,9 +15,9 @@ package=$2
 force=$3
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 is_package_avalable() {
 
@@ -171,7 +171,7 @@ if [ -x "$VESTA/data/packages/$package.sh" ]; then
 fi
 
 # Update disk quota
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 if [ "$DISK_QUOTA" = 'yes' ]; then
     $BIN/v-update-user-quota $user
 fi

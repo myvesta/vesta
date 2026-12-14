@@ -22,7 +22,10 @@ sed -e 's@^HOMEDIR=.*@HOMEDIR="$VESTA/home"@' \
 sed 's@/etc/\$1/conf.d/vesta.conf@"$VESTA/etc/$1/conf.d/vesta.conf"@g' \
     "$source_dir/func/domain.sh" > "$VESTA/func/domain.sh"
 cp "$source_dir/func/"{error,ip}.sh "$VESTA/func/"
-cp "$source_dir/bin/"{v-add-web-domain-proxy,v-change-web-domain-proxy-tpl} "$VESTA/bin/"
+for command in v-add-web-domain-proxy v-change-web-domain-proxy-tpl; do
+    sed -E 's@^([[:blank:]]*source[[:blank:]]+"?)/usr/local/vesta/@\1$VESTA/@' \
+        "$source_dir/bin/$command" > "$VESTA/bin/$command"
+done
 cat > "$VESTA/bin/v-restart-proxy" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$VESTA/log/restart.log"

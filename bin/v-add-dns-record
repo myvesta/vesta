@@ -28,9 +28,9 @@ if [ -z "$priority" ]; then
 fi
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 [[ $record =~ ^[[:alnum:]_@*.-]+$ ]] || check_result "$E_INVALID" 'Invalid DNS owner'
 # Check the raw argument before idn or shell substitution can discard a newline.
