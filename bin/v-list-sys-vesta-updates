@@ -14,7 +14,7 @@ format=${1-shell}
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 fields="\$NAME \$VERSION \$RELEASE \$ARCH \$UPDATED \$DESCR \$TIME \$DATE"
 
 # JSON list function

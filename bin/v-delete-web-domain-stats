@@ -16,9 +16,9 @@ domain=$2
 domain_idn=$2
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
@@ -48,10 +48,13 @@ get_domain_values 'web'
 
 # Defining statistic dir
 stats_dir="$HOMEDIR/$user/web/$domain/stats"
-is_dir_symlink "$stats_dir"
+check_web_directory "$stats_dir" || check_result "$E_FORBIDEN" "Invalid statistics directory"
 
 # Deleting dir content
-rm -rf -- "$stats_dir"/*
+if [[ -e "$stats_dir" ]]; then
+    write_web_stats "$stats_dir" 'rm -rf -- ./*'
+    check_result $? "Cannot clear statistics directory $stats_dir" "$E_FORBIDEN"
+fi
 
 # Deleting config
 rm -f /etc/awstats/$STATS.$domain_idn.conf

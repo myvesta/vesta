@@ -11,8 +11,8 @@ export LANG=C.UTF-8
 
 : "${VESTA:=/usr/local/vesta}"
 
-source "$VESTA/func/main.sh"
-source "$VESTA/conf/vesta.conf"
+source "/usr/local/vesta/func/main.sh"
+source "/usr/local/vesta/conf/vesta.conf"
 
 PROG="$(basename "$0")"
 LOCK_FILE="/var/lock/${PROG}.lock"

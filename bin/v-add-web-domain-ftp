@@ -18,9 +18,9 @@ password=$4; HIDE=4
 ftp_path=$5
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
@@ -61,23 +61,10 @@ if [ ! -z "$FTP_SHELL" ]; then
     shell=$FTP_SHELL
 fi
 
-# Defining path
-if [ -z "$ftp_path" ]; then
-    ftp_path_a="$HOMEDIR/$user/web/$domain"
-else
-    # Validating absolute path
-    ftp_path_a=$(readlink -f "$HOMEDIR/$user/web/$domain/$ftp_path")
-    if [ -z "$(echo $ftp_path_a |grep $HOMEDIR/$user/web/$domain)" ]; then
-        echo "Error: absolute path $ftp_path_a is invalid"
-        log_event "$E_INVALID" "$ARGUMENTS"
-        exit $E_INVALID
-    fi
-    # Creating ftp user home directory
-    if [ ! -e "$ftp_path_a" ]; then
-        mkdir -p $ftp_path_a
-        chown $user:$user "$ftp_path_a"
-        chmod 751 "$ftp_path_a"
-    fi
+resolve_web_ftp_path "$ftp_path"
+if [ ! -d "$ftp_path_a" ]; then
+    mkdir -p -- "$ftp_path_a" && chown "$user:$user" "$ftp_path_a" && chmod 751 "$ftp_path_a" ||
+        check_result "$E_FTP" 'Failed to create FTP home directory'
 fi
 
 # Adding ftp user
@@ -85,7 +72,8 @@ fi
     -s $shell \
     -o -u $(id -u $user) \
     -g $(id -u $user) \
-    -M -d "$ftp_path_a"  > /dev/null 2>&1
+    -M -d "$ftp_path_a" > /dev/null 2>&1 ||
+    check_result "$E_FTP" 'Failed to create FTP account'
 
 # Set ftp user password
 echo "$ftp_user:$password" | /usr/sbin/chpasswd
@@ -101,14 +89,12 @@ fi
 #                       Vesta                              #
 #----------------------------------------------------------#
 
-# Transforming absolute path to relative
-ftp_path_r=$(echo $ftp_path_a |sed "s%$HOMEDIR/$user/web/$domain%%")
-
 # Concatenating ftp variables
+ftp_path=$ftp_path_r
 if [ ! -z "$FTP_USER" ]; then
     ftp_user="$FTP_USER:$ftp_user"
     ftp_md5="$FTP_MD5:$ftp_md5"
-    ftp_path="$FTP_PATH:$ftp_path_r"
+    ftp_path="$FTP_PATH:$ftp_path"
 fi
 
 # Adding new key into web.conf

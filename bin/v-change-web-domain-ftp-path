@@ -17,9 +17,9 @@ ftp_user=$3
 ftp_path=$4
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
@@ -39,17 +39,9 @@ is_object_unsuspended 'user' 'USER' "$user"
 is_object_valid 'web' 'DOMAIN' "$domain"
 is_object_unsuspended 'web' 'DOMAIN' "$domain"
 get_domain_values 'web'
-if [ -z "$(echo $FTP_USER | tr ':' '\n' | grep ^$ftp_user$)" ]; then
-    echo "Error: account $ftp_user doesn't exist"
-    log_event "$E_NOTEXIST" "$ARGUMENTS"
-    exit $E_NOTEXIST
-fi
-ftp_path_a=$(readlink -f "$HOMEDIR/$user/web/$domain/$ftp_path")
-if [ -z "$(echo $ftp_path_a |grep $HOMEDIR/$user/web/$domain)" ]; then
-    echo "Error: absolute path $ftp_path_a is invalid"
-    log_event "$E_INVALID" "$ARGUMENTS"
-    exit $E_INVALID
-fi
+position=$(printf '%s\n' "$FTP_USER" | tr ':' '\n' | awk -v name="$ftp_user" '$0 == name { print NR; exit }')
+[[ -n $position ]] || check_result "$E_NOTEXIST" "account $ftp_user doesn't exist"
+resolve_web_ftp_path "$ftp_path"
 
 
 #----------------------------------------------------------#
@@ -57,32 +49,26 @@ fi
 #----------------------------------------------------------#
 
 # MKDIR if path doesn't exist
-if [ ! -e "$ftp_path_a" ]; then
-    mkdir -p "$ftp_path_a"
-    chown $user:$user "$ftp_path_a"
-    chmod 751 "$ftp_path_a"
+if [ ! -d "$ftp_path_a" ]; then
+    mkdir -p -- "$ftp_path_a" && chown "$user:$user" "$ftp_path_a" && chmod 751 "$ftp_path_a" ||
+        check_result "$E_FTP" 'Failed to create FTP home directory'
 fi
 
-# Chaning ftp user path
-pw_str=$(grep -n "^$ftp_user:" /etc/passwd)
-str=$(echo "$pw_str" | cut -f 1 -d :)
-old_path=$(echo "$pw_str" | cut -f 7 -d :)
-sed -i "$str s%$old_path%$ftp_path_a%g" /etc/passwd
+# Change the home directory field, escaping the literal sed replacement.
+passwd_path=$(printf '%s\n' "$ftp_path_a" | sed 's/[\\&|]/\\&/g')
+passwd_user=${ftp_user//./\\.}
+sed -i -E "/^$passwd_user:/s|^(([^:]*:){5})[^:]*:|\\1$passwd_path:|" /etc/passwd ||
+    check_result "$E_FTP" 'Failed to update FTP home directory'
 
 
 #----------------------------------------------------------#
 #                       Vesta                              #
 #----------------------------------------------------------#
 
-# Transforming absolute path to relative
-ftp_path_r=$(echo $ftp_path_a |sed "s%$HOMEDIR/$user/web/$domain%%")
-
-# Rebuilding FTP variables
-position=$(echo $FTP_USER |tr ':' '\n' |grep -n '' |grep ":$ftp_user$" |\
-    cut -f 1 -d:)
-ftp_path=$(echo $FTP_PATH |tr ':' '\n' |grep -n '' |\
-    sed -e "s%^$position:.*%$position:$ftp_path_r%" |\
-    cut -f 2 -d :| sed -e ':a;N;$!ba;s/\n/:/g')
+# Keep empty entries aligned with their FTP users.
+IFS=: read -r -a ftp_paths <<< "$FTP_PATH:"
+ftp_paths[position - 1]=$ftp_path_r
+ftp_path=$(IFS=:; printf '%s' "${ftp_paths[*]}")
 
 # Updating config
 update_object_value 'web' 'DOMAIN' "$domain" '$FTP_PATH' "$ftp_path"

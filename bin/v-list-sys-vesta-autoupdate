@@ -14,7 +14,7 @@ user='admin'
 format=${1-shell}
 
 # Includes
-source $VESTA/func/main.sh
+source /usr/local/vesta/func/main.sh
 
 # JSON list function
 json_list() {

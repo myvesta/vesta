@@ -15,8 +15,8 @@ domain=$2
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/func/remote.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/remote.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#

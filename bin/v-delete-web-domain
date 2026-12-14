@@ -19,10 +19,10 @@ domain_idn=$2
 restart=$3
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/ip.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/ip.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
@@ -130,8 +130,8 @@ rm -f /var/log/$WEB_SYSTEM/domains/$domain.error*
 
 # Deleting directory
 rm -rf $HOMEDIR/$user/web/$domain
-if [ -d "/hdd/home/$user/web/$domain" ]; then
-    rm -rf /hdd/home/$user/web/$domain
+if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -d "$ADDITIONAL_HOME_MOUNT_POINT/$user/web/$domain" ]]; then
+    rm -rf -- "$ADDITIONAL_HOME_MOUNT_POINT/$user/web/$domain"
 fi
 
 

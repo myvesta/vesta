@@ -21,16 +21,16 @@ wday=$7
 command=$8
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
 #                    Verifications                         #
 #----------------------------------------------------------#
 
-check_args '7' "$#" 'USER JOB MIN HOUR DAY MONTH WDAY COMMAND'
-is_format_valid 'user' 'job' 'min' 'hour' 'day' 'month' 'wday' 'command' 
+check_args '8' "$#" 'USER JOB MIN HOUR DAY MONTH WDAY COMMAND'
+is_format_valid 'user' 'job' 'min' 'hour' 'day' 'month' 'wday' 'command'
 is_system_enabled "$CRON_SYSTEM" 'CRON_SYSTEM'
 is_object_valid 'user' 'USER' "$user"
 is_object_unsuspended 'user' 'USER' "$user"

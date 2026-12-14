@@ -1,6 +1,16 @@
+# Read the password from the CLI argument or the panel's temporary file.
+read_database_password() {
+    is_password_valid
+    # Passwords are passed to the SQL clients in single-quoted literals.
+    if [[ $password == *["'\\"]* || $password == *[[:cntrl:]]* ]]; then
+        check_result "$E_INVALID" 'invalid database password format'
+    fi
+    dbpass="$password"
+}
+
 # MySQL
 mysql_connect() {
-    host_str=$(grep "HOST='$1'" $VESTA/conf/mysql.conf)
+    host_str=$(grep -F -- "HOST='$1'" "$VESTA/conf/mysql.conf")
     parse_config_variables "$host_str"
     if [ -z $HOST ] || [ -z $USER ] || [ -z $PASSWORD ]; then
         echo "Error: mysql config parsing failed"
@@ -78,7 +88,7 @@ mysql_dump() {
 
 # PostgreSQL
 psql_connect() {
-    host_str=$(grep "HOST='$1'" $VESTA/conf/pgsql.conf)
+    host_str=$(grep -F -- "HOST='$1'" "$VESTA/conf/pgsql.conf")
     parse_config_variables "$host_str"
     export PGPASSWORD="$PASSWORD"
     if [ -z $HOST ] || [ -z $USER ] || [ -z $PASSWORD ] || [ -z $TPL ]; then
@@ -160,7 +170,7 @@ get_next_dbhost() {
 
 # Database charset validation
 is_charset_valid() {
-    host_str=$(grep "HOST='$host'" $VESTA/conf/$type.conf)
+    host_str=$(grep -F -- "HOST='$host'" "$VESTA/conf/$type.conf")
     parse_config_variables "$host_str"
 
     if [ -z "$(echo $CHARSETS | grep -wi $charset )" ]; then
@@ -172,7 +182,7 @@ is_charset_valid() {
 
 # Increase database host value
 increase_dbhost_values() {
-    host_str=$(grep "HOST='$host'" $VESTA/conf/$type.conf)
+    host_str=$(grep -F -- "HOST='$host'" "$VESTA/conf/$type.conf")
     parse_config_variables "$host_str"
 
     old_dbbases="U_DB_BASES='$U_DB_BASES'"
@@ -195,7 +205,7 @@ increase_dbhost_values() {
 
 # Decrease database host value
 decrease_dbhost_values() {
-    host_str=$(grep "HOST='$HOST'" $VESTA/conf/$TYPE.conf)
+    host_str=$(grep -F -- "HOST='$HOST'" "$VESTA/conf/$TYPE.conf")
     parse_config_variables "$host_str"
 
     old_dbbases="U_DB_BASES='$U_DB_BASES'"
@@ -300,7 +310,7 @@ add_pgsql_database() {
 # Check if database host do not exist in config 
 is_dbhost_new() {
     if [ -e "$VESTA/conf/$type.conf" ]; then
-        check_host=$(grep "HOST='$host'" $VESTA/conf/$type.conf)
+        check_host=$(grep -F -- "HOST='$host'" "$VESTA/conf/$type.conf")
         if [ ! -z "$check_host" ]; then
             echo "Error: db host exist"
             log_event "$E_EXISTS" "$ARGUMENTS"
@@ -481,7 +491,7 @@ dump_pgsql_database_empty() {
 
 # Check if database server is in use
 is_dbhost_free() {
-    host_str=$(grep "HOST='$host'" $VESTA/conf/$type.conf)
+    host_str=$(grep -F -- "HOST='$host'" "$VESTA/conf/$type.conf")
     parse_config_variables "$host_str"
     if [ 0 -ne "$U_DB_BASES" ]; then
         echo "Error: host $HOST is used"

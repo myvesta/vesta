@@ -13,10 +13,10 @@
 user=$1
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/rebuild.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/rebuild.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
@@ -52,7 +52,7 @@ fi
 
 # Starting loop
 for domain in $(search_objects 'mail' 'SUSPENDED' "*" 'DOMAIN'); do
-    rebuild_mail_domain_conf
+    rebuild_mail_domain_conf || check_result "$E_FORBIDEN" "Cannot prepare mail directory for $domain"
 done
 
 

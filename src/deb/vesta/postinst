@@ -38,6 +38,7 @@ fi
 
 # Fix login_url.php permissions
 if [ -f "/usr/local/vesta/web/inc/login_url.php" ]; then
+    chown admin:admin /usr/local/vesta/web/inc/login_url.php
     chmod 0600 /usr/local/vesta/web/inc/login_url.php
 fi
 
@@ -442,13 +443,18 @@ if [ "$check_grep" -eq 1 ]; then
     echo "deb http://apt.myvestacp.com/$codename/ $codename vesta" > /etc/apt/sources.list.d/vesta.list
 fi
 
-if [ -f "/var/spool/cron/crontabs/root" ]; then
-    check_cron=$(grep -c '6 sudo find /home/' /var/spool/cron/crontabs/root)
-else
-    check_cron=0
-fi
-if [ "$check_cron" -eq 0 ]; then
-    crontab -l | { cat; echo "10 2 * * 6 sudo find /home/*/tmp/ -type f -mtime +5 -exec rm {} \;"; } | crontab -
+# Replace the old cleanup entry on upgrades and keep one copy on fresh installs.
+old_tmp_cleanup='10 2 * * 6 sudo find /home/*/tmp/ -type f -mtime +5 -exec rm {} '
+tmp_cleanup='10 2 * * 6 find -P /home/*/tmp -mindepth 1 -type f -mtime +5 -delete'
+if root_crontab=$(crontab -l 2>/dev/null) || [ ! -e /var/spool/cron/crontabs/root ]; then
+    updated_crontab=$(
+        printf '%s\n' "$root_crontab" | grep -Fvx \
+            -e "${old_tmp_cleanup}"'\;' -e "${old_tmp_cleanup}"'\\;' -e "$tmp_cleanup"
+        printf '%s\n' "$tmp_cleanup"
+    )
+    if [ "$root_crontab" != "$updated_crontab" ]; then
+        printf '%s\n' "$updated_crontab" | crontab -
+    fi
 fi
 
 if [ $(systemctl list-unit-files | grep clamav-daemon | grep -c "disabled") -eq 0 ]; then

@@ -15,7 +15,7 @@ source /etc/profile
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 
 NGINX_CONF="/etc/nginx/nginx.conf"
 BUNNY_CONF="/etc/nginx/conf.d/bunny.conf"

@@ -20,8 +20,8 @@ cron=$7
 udir=$8
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
@@ -33,7 +33,6 @@ is_format_valid 'user' 'backup'
 is_system_enabled "$BACKUP_SYSTEM" 'BACKUP_SYSTEM'
 is_object_valid 'user' 'USER' "$user"
 is_backup_enabled
-is_backup_scheduled 'restore'
 
 #----------------------------------------------------------#
 #                       Action                             #
@@ -41,11 +40,10 @@ is_backup_scheduled 'restore'
 
 # Adding restore task to  the queue
 log="$VESTA/log/restore.log"
-queue_file="$VESTA/data/queue/backup.pipe"
 
-# Store a safely serialized command line for the legacy Bash queue consumer.
-printf \
-  'nice -n 19 ionice -c 3 %q %q %q %q %q %q %q %q %q yes >> %q 2>&1\n' \
+# Store a safely serialized command line for the Bash queue worker.
+printf -v task \
+  'nice -n 19 ionice -c 3 %q %q %q %q %q %q %q %q %q yes >> %q 2>&1' \
   "$BIN/v-restore-user" \
   "$user" \
   "$backup" \
@@ -55,7 +53,8 @@ printf \
   "$db" \
   "$cron" \
   "$udir" \
-  "$log" >> "$queue_file"
+  "$log"
+with_backup_queue_lock append_backup_queue_task 'restore' "$task" || exit $?
 
 
 #----------------------------------------------------------#

@@ -37,7 +37,7 @@ is_object_valid 'user' 'USER' "$user"
 #                       Action                             #
 #----------------------------------------------------------#
 
-source $VESTA/data/packages/default.pkg
+source /usr/local/vesta/data/packages/default.pkg
 
 arrNS=(${NS//,/ })
 NEWNS1=${arrNS[0]}

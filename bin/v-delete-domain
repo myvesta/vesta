@@ -15,8 +15,8 @@ domain=$2
 restart="${3-yes}"
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#

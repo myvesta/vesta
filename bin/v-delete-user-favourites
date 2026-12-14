@@ -15,9 +15,9 @@ system=${2^^}
 object=$3
 
 # Includes
-source "$VESTA/func/main.sh" || exit
-source "$VESTA/conf/vesta.conf" || exit
-source "$VESTA/func/favourites.sh" || exit
+source "/usr/local/vesta/func/main.sh" || exit
+source "/usr/local/vesta/conf/vesta.conf" || exit
+source "/usr/local/vesta/func/favourites.sh" || exit
 
 
 #----------------------------------------------------------#

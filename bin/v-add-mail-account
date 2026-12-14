@@ -17,11 +17,13 @@ password=$4; HIDE=4
 quota=${5-unlimited}
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
+domain_idn=$domain
+format_domain_idn
 if [[ "$account" =~ [[:upper:]] ]]; then
     account=$(echo "$account" |tr '[:upper:]' '[:lower:]')
 fi
@@ -55,6 +57,9 @@ release=$(/usr/local/vesta/bin/v-get-debian-version)
 salt=$(generate_password "$PW_MATRIX" "8")
 md5="{MD5}$($BIN/v-generate-password-hash md5 $salt <<<$password)"
 
+prepare_mail_storage_directory 700 new "$domain_idn" "$account"
+check_result $? "Cannot create mailbox $account@$domain" "$E_FORBIDEN"
+
 # Adding account info into password file
 if [[ "$MAIL_SYSTEM" =~ exim ]]; then
     if [ "$quota" = 'unlimited' ]; then
@@ -64,17 +69,12 @@ if [[ "$MAIL_SYSTEM" =~ exim ]]; then
         str="$account:$md5:$user:mail::$HOMEDIR/$user:$quota"
         userstr="$account:$account:$user:mail:$HOMEDIR/$user"
     else
-   		str="$account:$md5:$user:mail::$HOMEDIR/$user/mail/$domain/$account:${quota}:userdb_quota_storage_size=${quota}M"
-		userstr="$account:$account:$user:mail:$HOMEDIR/$user/mail/$domain/$account"
+        str="$account:$md5:$user:mail::$HOMEDIR/$user/mail/$domain_idn/$account:${quota}:userdb_quota_storage_size=${quota}M"
+		userstr="$account:$account:$user:mail:$HOMEDIR/$user/mail/$domain_idn/$account"
     fi
     echo $str >> $HOMEDIR/$user/conf/mail/$domain/passwd
     echo $userstr >> $HOMEDIR/$user/conf/mail/$domain/accounts
 fi
-
-# Create mail account folder (mailbox)
-mkdir $HOMEDIR/$user/mail/$domain/$account
-chown $user:mail $HOMEDIR/$user/mail/$domain/$account
-chmod 700 $HOMEDIR/$user/mail/$domain/$account
 
 #----------------------------------------------------------#
 #                       Vesta                              #

@@ -35,11 +35,11 @@ fi
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/ip.sh
-source $VESTA/func/db.sh
-source $VESTA/func/rebuild.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/ip.sh
+source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/func/rebuild.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Set backup directory if vesta.conf set it to an empty string
 if [ "$BACKUP" = "" ]; then
@@ -80,7 +80,7 @@ EOF
 # FTP backup download function
 ftp_download() {
     echo "Downloading ftp backup $1"
-    source $VESTA/conf/ftp.backup.conf
+    source /usr/local/vesta/conf/ftp.backup.conf
     if [ -z "$PORT" ]; then
         PORT='21'
     fi
@@ -151,7 +151,7 @@ EOF
 # SFTP backup download function
 sftp_download() {
     echo "Downloading sftp backup $1"
-    source $VESTA/conf/sftp.backup.conf
+    source /usr/local/vesta/conf/sftp.backup.conf
     if [ -z "$PORT" ]; then
         PORT='22'
     fi
@@ -167,7 +167,7 @@ sftp_download() {
 # Google backup download function
 google_download() {
     echo "Downloading google backup $1"
-    source $VESTA/conf/google.backup.conf
+    source /usr/local/vesta/conf/google.backup.conf
     gsutil="$VESTA/3rdparty/gsutil/gsutil"
     export BOTO_CONFIG="$VESTA/conf/.google.backup.boto"
     ${gsutil} cp gs://$BUCKET/$BPATH/$1 $BACKUP/ > /dev/null 2>&1
@@ -249,7 +249,7 @@ fi
 disk_usage=$(df $BACKUP |tail -n1 |tr ' ' '\n' |grep % |cut -f 1 -d %)
 if [ "$disk_usage" -ge "$BACKUP_DISK_LIMIT" ]; then
     echo "Error: Not enough disk space" |$SENDMAIL -s "$subj" $email $notify
-    sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+    remove_backup_queue_task "/ $user /d"
     check_result $E_DISK "Not enough disk space"
 fi
 
@@ -262,7 +262,7 @@ while [ "$la" -ge "$BACKUP_LA_LIMIT" ]; do
     if [ "$i" -ge "15" ]; then
         la_error="LoadAverage $la is above threshold"
         echo "Error: $la_error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result $E_LA "$la_error"
     fi
     la=$(cat /proc/loadavg |cut -f 1 -d ' ' |cut -f 1 -d '.')
@@ -277,7 +277,7 @@ fi
 tmpdir=$(mktemp -p $BACKUP_TEMP -d)
 if [ "$?" -ne 0 ]; then
     echo "Can't create tmp dir $tmpdir" |$SENDMAIL -s "$subj" $email $notify
-    sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+    remove_backup_queue_task "/ $user /d"
     check_result "$E_NOTEXIST" "can't create tmp dir"
 fi
 
@@ -291,7 +291,7 @@ if [ "$create_user" = 'yes' ]; then
     if [ "$?" -ne 0 ]; then
         rm -rf $tmpdir
         echo "Can't unpack user contaner" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_PARSING" "can't unpack user contaner"
     fi
 
@@ -310,7 +310,7 @@ tar xf $BACKUP/$backup -C $tmpdir ./pam
 if [ "$?" -ne 0 ]; then
     rm -rf $tmpdir
     echo "Can't unpack PAM contaner" |$SENDMAIL -s "$subj" $email $notify
-    sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+    remove_backup_queue_task "/ $user /d"
     check_result "$E_PARSING" "can't unpack PAM contaner"
 fi
 old_user=$(cut -f 1 -d : $tmpdir/pam/passwd)
@@ -345,7 +345,7 @@ if [ "$web" != 'no' ] && [ ! -z "$WEB_SYSTEM" ]; then
                 rm -rf $tmpdir
                 error="$domain belongs to another user"
                 echo "$error" |$SENDMAIL -s "$subj" $email $notify
-                sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+                remove_backup_queue_task "/ $user /d"
                 check_result "$E_PARSING" "$error"
             fi
         fi
@@ -356,7 +356,7 @@ if [ "$web" != 'no' ] && [ ! -z "$WEB_SYSTEM" ]; then
             rm -rf $tmpdir
             error="Can't unpack $domain web container"
             echo "$error" |$SENDMAIL -s "$subj" $email $notify
-            sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+            remove_backup_queue_task "/ $user /d"
             check_result "$E_PARSING" "$error"
         fi
 
@@ -446,32 +446,27 @@ if [ "$web" != 'no' ] && [ ! -z "$WEB_SYSTEM" ]; then
         fi
 
         # Restoring web domain data
-        chown $user $tmpdir
-        chmod u+w $HOMEDIR/$user/web/$domain
-        chmod 0755 $tmpdir/web/$domain
-        sudo -u $user tar -xzpf $tmpdir/web/$domain/domain_data.tar.gz \
-            -C $HOMEDIR/$user/web/$domain/ --exclude=./logs/* \
-            2> $HOMEDIR/$user/web/$domain/restore_errors.log
-        if [ -e "$HOMEDIR/$user/web/$domain/restore_errors.log" ]; then
-            chown $user:$user $HOMEDIR/$user/web/$domain/restore_errors.log
-        fi
-        #if [ "$?" -ne 0 ]; then
-        #    rm -rf $tmpdir
-        #    error="can't unpack $domain data tarball"
-        #    echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        #    sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
-        #    check_result "$E_PARSING" "$error"
-        #fi
+        (
+            enter_web_directory "$HOMEDIR/$user/web/$domain" || exit 1
+            sudo -u "$user" -- bash -c '
+                chmod u+w . || exit 1
+                log=$(mktemp -- .restore_errors.XXXXXXXX) || exit 1
+                trap '\''rm -f -- "$log"'\'' EXIT
+                tar -xzpf - --exclude="./logs/*" 2> "$log"
+                status=$?
+                mv -fT -- "$log" restore_errors.log && exit "$status"
+            ' < "$tmpdir/web/$domain/domain_data.tar.gz" || exit 1
 
-        # Applying Fix for tar < 1.24
-        find $HOMEDIR/$user/web/$domain -type d \
-            -exec chown -h $user:$user {} \;
-
-        # Re-chowning files if uid differs
-        if [ "$old_uid" -ne "$new_uid" ]; then
-            find $HOMEDIR/$user/web/$domain/ -user $old_uid \
-                -exec chown -h $user:$user {} \;
-        fi
+            # Keep ownership repairs relative to the verified directory.
+            find -P . -type d -execdir chown -h -- "$user:$user" {} + || exit 1
+            if [ "$old_uid" -ne "$new_uid" ]; then
+                find -P . -user "$old_uid" -execdir chown -h -- "$user:$user" {} +
+            fi
+        ) || {
+            rm -rf -- "$tmpdir"
+            remove_backup_queue_task "/ $user /d"
+            check_result "$E_PARSING" "Can't restore $domain web data. See restore_errors.log"
+        }
     
         # Restoring php-fpm pool.d conf files
         if [ -d "$tmpdir/web/$domain/php" ]; then
@@ -499,7 +494,7 @@ fi
 
 restore_dns_error() {
     rm -rf -- "$tmpdir"
-    sed -i "/ $user /d" "$VESTA/data/queue/backup.pipe"
+    remove_backup_queue_task "/ $user /d"
     check_result "$E_PARSING" "$1"
 }
 
@@ -532,7 +527,7 @@ if [ "$dns" != 'no' ] && [ ! -z "$DNS_SYSTEM" ]; then
                 rm -rf $tmpdir
                 error="$domain belongs to another user"
                 echo "$error" |$SENDMAIL -s "$subj" $email $notify
-                sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+                remove_backup_queue_task "/ $user /d"
                 check_result "$E_PARSING" "$error"
             fi
         fi
@@ -616,7 +611,7 @@ if [ "$mail" != 'no' ] && [ ! -z "$MAIL_SYSTEM" ]; then
                 rm -rf $tmpdir
                 error="$domain belongs to another user"
                 echo "$error" |$SENDMAIL -s "$subj" $email $notify
-                sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+                remove_backup_queue_task "/ $user /d"
                 check_result "$E_PARSING" "$error"
             fi
         fi
@@ -627,7 +622,7 @@ if [ "$mail" != 'no' ] && [ ! -z "$MAIL_SYSTEM" ]; then
             rm -rf $tmpdir
             error="Can't unpack $domain mail container"
             echo "$error" |$SENDMAIL -s "$subj" $email $notify
-            sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+            remove_backup_queue_task "/ $user /d"
             check_result "$E_PARSING" "$error"
         fi
 
@@ -646,30 +641,22 @@ if [ "$mail" != 'no' ] && [ ! -z "$MAIL_SYSTEM" ]; then
         cp -f $tmpdir/mail/$domain/vesta/$domain.conf $USER_DATA/mail/
 
         # Rebuilding mail config
-        rebuild_mail_domain_conf
-
-        domain_idn=$domain
-        format_domain_idn
+        if ! rebuild_mail_domain_conf; then
+            rm -rf "$tmpdir"
+            error="Cannot prepare mail directory for $domain"
+            echo "$error" |$SENDMAIL -s "$subj" $email $notify
+            remove_backup_queue_task "/ $user /d"
+            check_result "$E_FORBIDEN" "$error"
+        fi
 
         # Restoring emails
         if [ -e "$tmpdir/mail/$domain/accounts.tar.gz" ]; then
-            chown $user $tmpdir
-            chmod u+w $HOMEDIR/$user/mail/$domain_idn
-            chmod 0755 $tmpdir/mail/$domain
-            sudo -u $user tar -xzpf $tmpdir/mail/$domain/accounts.tar.gz \
-                -C $HOMEDIR/$user/mail/$domain_idn/
-            if [ "$?" -ne 0 ]; then
+            if ! restore_mail_accounts "$domain_idn" "$tmpdir/mail/$domain/accounts.tar.gz"; then
                 rm -rf $tmpdir
                 error="Can't unpack $domain mail account container"
                 echo "$error" |$SENDMAIL -s "$subj" $email $notify
-                sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+                remove_backup_queue_task "/ $user /d"
                 check_result "$E_PARSING" "$error"
-            fi
-
-            # Re-chowning files if uid differs
-            if [ "$old_uid" -ne "$new_uid" ]; then
-                find $HOMEDIR/$user/mail/$domain_idn -user $old_uid \
-                    -exec chown -h $user:mail {} \;
             fi
         fi
 
@@ -708,7 +695,7 @@ if [ "$db" != 'no' ] && [ ! -z "$DB_SYSTEM" ]; then
             rm -rf $tmpdir
             error="Can't unpack $database database container"
             echo "$error" |$SENDMAIL -s "$subj" $email $notify
-            sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+            remove_backup_queue_task "/ $user /d"
             check_result "$E_PARSING" "$error"
         fi
 
@@ -743,7 +730,7 @@ fi
 
 restore_cron_error() {
     rm -rf -- "$tmpdir"
-    sed -i "/ $user /d" "$VESTA/data/queue/backup.pipe"
+    remove_backup_queue_task "/ $user /d"
     check_result "$E_PARSING" "$1"
 }
 
@@ -779,54 +766,57 @@ fi
 
 # Restoring user files and directories
 if [ "$udir" != 'no' ]; then
-    echo -e  "\n-- USER FILES --" |tee -a $tmpdir/restore.log
+    printf '\n-- USER FILES --\n' | tee -a "$tmpdir/restore.log"
 
-    # Unpacking user dir container
-    if [ ! -z "$(tar -tf $BACKUP/$backup |grep './user_dir')" ]; then
+    # Keep tar's escaped listing so that each member occupies a single line.
+    if ! backup_dirs=$(
+        set -o pipefail
+        LC_ALL=C tar --quoting-style=escape -tf "$BACKUP/$backup" | \
+            LC_ALL=C awk '/^\.\/user_dir\/[^/]+\.tar\.gz$/'
+    ); then
+        rm -rf -- "$tmpdir"
+        remove_backup_queue_task "/ $user /d"
+        check_result "$E_PARSING" "Cannot list user file containers"
+    fi
 
-        # Creating user dir restore list
-        backup_dirs=$(tar -tf $BACKUP/$backup |grep "^./user_dir")
-        backup_dirs=$(echo "$backup_dirs" |grep tar.gz)
-        backup_dirs=$(echo "$backup_dirs" |cut -f 3 -d /)
-        backup_dirs=$(echo "$backup_dirs" |sed "s/.tar.gz//")
-        if [ -z "$udir" ] || [ "$udir" = '*' ]; then
-            user_dirs="$backup_dirs"
-        else
-            echo "$udir" |tr ',' '\n' > $tmpdir/selected.txt
-            user_dirs=$(echo "$backup_dirs" |egrep -f $tmpdir/selected.txt)
+    while IFS= read -r member; do
+        [[ -n "$member" ]] || continue
+        name=${member#./user_dir/}
+        printf -v user_dir '%b' "${name%.tar.gz}"
+
+        if [[ -n "$udir" && "$udir" != '*' &&
+            ( "$user_dir" == *,* || ",$udir," != *",$user_dir,"* ) ]]; then
+            continue
         fi
 
-        for user_dir in $user_dirs; do
-            echo -e "$(date "+%F %T") $user_dir" |tee -a $tmpdir/restore.log
-            tar xf $BACKUP/$backup -C $tmpdir ./user_dir/$user_dir.tar.gz
-            if [ "$?" -ne 0 ]; then
-                error="can't unpack $user_dir user dir contaner"
-                echo "$error" |$SENDMAIL -s "$subj" $email $notify
-                sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
-                check_result "$E_PARSING" "$error"
-            fi
+        printf '%s %q\n' "$(date "+%F %T")" "$user_dir" | tee -a "$tmpdir/restore.log"
 
-            tar xzf $tmpdir/user_dir/$user_dir.tar.gz -C $HOMEDIR/$user
-            if [ "$?" -ne 0 ]; then
-                error="can't unpack $user_dir user dir contaner"
-                echo "$error" |$SENDMAIL -s "$subj" $email $notify
-                sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
-                check_result "$E_PARSING" "$error"
-            fi
-
-            # Re-chowning files if uid differs
-            if [ "$old_uid" -ne "$new_uid" ]; then
-                find $HOMEDIR/$user/$user_dir -user $old_uid \
-                    -exec chown -h $user:$user {} \;
-            fi
-        done
-    fi
+        if ! (
+            enter_web_directory "$HOMEDIR/$user" || exit 1
+            set -o pipefail
+            tar --no-unquote --occurrence=1 -xOf "$BACKUP/$backup" -- "./user_dir/$user_dir.tar.gz" | \
+                sudo -u "$user" -- tar --no-same-owner -xzf -
+        ); then
+            rm -rf -- "$tmpdir"
+            error="Can't unpack $user_dir user file container"
+            echo "$error" | $SENDMAIL -s "$subj" $email $notify
+            remove_backup_queue_task "/ $user /d"
+            check_result "$E_PARSING" "$error"
+        fi
+    done <<< "$backup_dirs"
 fi
 
-# Create tmp/
-mkdir -p $HOMEDIR/$user/tmp
-chmod 700 $HOMEDIR/$user/tmp
-chown -R $user:$user $HOMEDIR/$user/tmp
+# Create tmp/ and set permissions from inside the verified directory.
+if ! (
+    enter_web_directory "$HOMEDIR/$user" || exit 1
+    sudo -u "$user" -- mkdir -p -m 700 -- tmp || exit 1
+    enter_web_directory "$HOMEDIR/$user/tmp" || exit 1
+    chown -- "$user:$user" . && chmod 700 .
+); then
+    rm -rf -- "$tmpdir"
+    remove_backup_queue_task "/ $user /d"
+    check_result "$E_FORBIDEN" "Cannot prepare the user temporary directory"
+fi
 
 # Sending mail notification
 subj="$user → restore has been completed"
@@ -843,7 +833,7 @@ if [ "$downloaded" = 'yes' ]; then
 fi
 
 # Cleaning restore queue
-sed -i "/v-restore-user $user /d" $VESTA/data/queue/backup.pipe
+remove_backup_queue_task "/v-restore-user $user /d"
 
 
 #----------------------------------------------------------#

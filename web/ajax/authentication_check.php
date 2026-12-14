@@ -6,10 +6,11 @@ $authentication_check_loaded = true;
 include($_SERVER['DOCUMENT_ROOT']."/inc/main.php");
 
 function check_if_domain_is_owned_by_user($domain, $user) {
-    // Check if domain is owned by the user
-    //  Always use escapeshellarg for all arguments to avoid shell injection
-    $result = exec(VESTA_CMD."v-check-domain-owner ".escapeshellarg($user)." ".escapeshellarg($domain));
-    if ($result !== '1') {
+    if (!is_string($domain)) {
+        die('Domain is not owned by '.$user);
+    }
+    $result = exec(VESTA_CMD."v-check-domain-owner ".escapeshellarg($user)." ".escapeshellarg($domain)." web", $output, $status);
+    if ($status !== 0 || $result !== '1') {
         die('Domain is not owned by '.$user);
     }
 }

@@ -17,10 +17,10 @@ user=$1
 notify=${2-no}
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/db.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/conf/vesta.conf
 
 if [ ! -z "$NOW" ]; then
     BACKUP_LA_LIMIT=50
@@ -248,8 +248,7 @@ if [ ! -z "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
             cp $USER_DATA/ssl/$domain.* vesta/
         fi
 
-        # Changin dir to documentroot
-        cd $HOMEDIR/$user/web/$domain
+        web_dir="$HOMEDIR/$user/web/$domain"
 
         # Define exclude arguments
         exlusion=$(echo -e "$WEB" |tr ',' '\n' |grep "^$domain:")
@@ -264,7 +263,7 @@ if [ ! -z "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
                     xpath=(./$xpath)
                 fi
             
-                if [ -d "$xpath" ]; then
+                if sudo -u "$user" -- test -d "$web_dir/$xpath"; then
                     fargs+=(--exclude=$xpath/*)
                     echo "$(date "+%F %T") excluding directory $xpath"
                     msg="$msg\n$(date "+%F %T") excluding directory $xpath"
@@ -279,7 +278,15 @@ if [ ! -z "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 
         # Backup files
         if [ -z "$EMPTY" ]; then
-            tar --anchored -cpf- ${fargs[@]} --exclude={'./','../'} . |gzip -$BACKUP_GZIP - > $tmpdir/web/$domain/domain_data.tar.gz
+            (
+                enter_web_directory "$web_dir" || exit 1
+                set -o pipefail
+                create_backup_tar_as_user --anchored -cpf - "${fargs[@]}" \
+                    --exclude={'./','../'} . | gzip "-$BACKUP_GZIP" > "$tmpdir/web/$domain/domain_data.tar.gz"
+            ) || {
+                rm -rf -- "$tmpdir"
+                check_result "$E_FORBIDEN" "Cannot back up web directory $web_dir"
+            }
         else
             tar -cf $tmpdir/web/$domain/domain_data.tar -T /dev/null
             gzip $tmpdir/web/$domain/domain_data.tar
@@ -370,8 +377,8 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
         format_domain_idn
 
         # Backup exim config
+        cd "$tmpdir/mail/$domain/" || check_result "$E_NOTEXIST" "Missing mail backup directory"
         if [[ "$MAIL_SYSTEM" =~ exim ]]; then
-            cd $tmpdir/mail/$domain/
             cp $HOMEDIR/$user/conf/mail/$domain/* conf/
         fi
 
@@ -384,30 +391,60 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
         fi
 
         # Backup emails
-        cd $HOMEDIR/$user/mail/$domain_idn
-        accounts=()
-        for account in $(ls); do
-            exclusion=$(echo "$MAIL" |tr ',' '\n' |grep "$domain:")
-            exclusion=$(echo "$exclusion" |tr ':' '\n' |grep "^$account$")
+        (
+            enter_mail_domain_directory "$domain_idn" || exit 1
+            shopt -s nullglob
+            accounts=()
+            linked_accounts=()
+            for account in *; do
+                [[ -L "$account" || -d "$account" ]] || continue
+                exclusion=$(printf '%s\n' "$MAIL" | tr ',' '\n' | grep -F "$domain:")
+                exclusion=$(printf '%s\n' "$exclusion" | tr ':' '\n' | grep -Fx -- "$account")
 
-            # Checking exlusions
-            if [ -z "$exclusion" ] && [[ "$MAIL_SYSTEM" =~ exim ]]; then
-                accounts+=($account)
-            else
-                echo "$(date "+%F %T") excluding mail account $account" |\
-                    tee -a $BACKUP/$user.log
-            fi
-        done
+                if [[ -z "$exclusion" && "$MAIL_SYSTEM" =~ exim ]]; then
+                    if [[ -L "$account" ]]; then
+                        grep -Fq -- "ACCOUNT='$account'" "$USER_DATA/mail/$domain.conf" || continue
+                        (enter_mail_account_directory "$domain_idn" "$account") || continue
+                        linked_accounts+=("$account")
+                    else
+                        accounts+=("$account")
+                    fi
+                else
+                    echo "$(date "+%F %T") excluding mail account $account" | \
+                        tee -a "$BACKUP/$user.log"
+                fi
+            done
 
-        # Compress archive
-        if [ ${#accounts[@]} -gt 0 ]; then
-            if [ -z "$EMPTY" ]; then
-                tar -cpf- ${accounts[@]} |gzip -$BACKUP_GZIP - > $tmpdir/mail/$domain/accounts.tar.gz
-            else
-                tar -cf $tmpdir/mail/$domain/accounts.tar -T /dev/null
-                gzip $tmpdir/mail/$domain/accounts.tar
+            if (( ${#accounts[@]} + ${#linked_accounts[@]} > 0 )); then
+                set -o pipefail
+                archive="$tmpdir/mail/$domain/accounts.tar.gz"
+                if [[ -n "$EMPTY" ]]; then
+                    tar -cf - -T /dev/null | gzip > "$archive"
+                elif (( ${#linked_accounts[@]} == 0 )); then
+                    create_backup_tar_as_user --no-unquote -cpf - -- "${accounts[@]}" | \
+                        gzip "-$BACKUP_GZIP" > "$archive"
+                else
+                    parts_dir=$(mktemp -d -- "$tmpdir/mail/$domain/.accounts.XXXXXX") || exit 1
+                    trap 'rm -rf -- "$parts_dir"' EXIT
+                    if (( ${#accounts[@]} > 0 )); then
+                        create_backup_tar_as_user --no-unquote -cpf - -- "${accounts[@]}" > "$parts_dir/accounts.tar" || exit 1
+                    else
+                        tar -cf "$parts_dir/accounts.tar" -T /dev/null || exit 1
+                    fi
+                    parts=()
+                    for account in "${linked_accounts[@]}"; do
+                        part="$parts_dir/${#parts[@]}.tar"
+                        archive_linked_mail_account "$domain_idn" "$account" > "$part" || exit 1
+                        parts+=("$part")
+                    done
+                    tar -Af "$parts_dir/accounts.tar" -- "${parts[@]}" &&
+                        gzip "-$BACKUP_GZIP" < "$parts_dir/accounts.tar" > "$archive"
+                fi
             fi
-        fi
+        ) || {
+            rm -rf -- "$tmpdir"
+            check_result "$E_FORBIDEN" "Cannot back up mail directory $domain_idn"
+        }
     done
 
     # Print total
@@ -526,49 +563,67 @@ fi
 # User Directories
 if [ "$USER" != '*' ]; then
     echo -e "\n-- User Dir --" |tee -a $BACKUP/$user.log
-    mkdir $tmpdir/user_dir
+    mkdir -- "$tmpdir/user_dir"
     if [ -z "$EMPTY" ]; then
-        cd $HOMEDIR/$user
-    
-        # Parsing directory exlusions
+        home_dir="$HOMEDIR/$user"
+        enter_web_directory "$home_dir" || {
+            rm -rf -- "$tmpdir"
+            check_result "$E_FORBIDEN" "Cannot enter user directory $home_dir"
+        }
+
+        # Parsing directory exclusions
         USER=''
         if [ -e "$USER_DATA/backup-excludes.conf" ]; then
             source $USER_DATA/backup-excludes.conf
         fi
+        IFS=, read -r -a excluded_dirs <<< "$USER"
         fargs=()
-        for xpath in $(echo "$USER" |tr ',' '\n'); do
-            if [ -d "$xpath" ]; then
-                fargs+=(--exclude=$xpath/*)
+        for xpath in "${excluded_dirs[@]}"; do
+            [[ -n "$xpath" ]] || continue
+            if [[ -d "$xpath" ]]; then
+                fargs+=("--exclude=$xpath/*")
                 echo "$(date "+%F %T") excluding directory $xpath" |\
-                tee -a $BACKUP/$user.log
+                    tee -a "$BACKUP/$user.log"
             else
+                fargs+=("--exclude=$xpath")
                 echo "$(date "+%F %T") excluding file $xpath" |\
-                tee -a $BACKUP/$user.log
-                fargs+=(--exclude=$xpath)
+                    tee -a "$BACKUP/$user.log"
             fi
         done
-    
-        IFS=$'\n'
-        set -f
+
+        shopt -s dotglob nullglob
+        user_entries=(*)
+        shopt -u dotglob nullglob
         i=0
-    
-        for udir in $(ls -a |egrep -v "^conf$|^web$|^dns$|^tmp$|^mail$|^\.\.$|^\.$"); do
-            exclusion=$(echo "$USER" |tr ',' '\n' |grep "^$udir$")
-            if [ -z "$exclusion" ]; then
-                ((i ++))
-                udir_str=$(echo "$udir" |sed -e "s|'|\\\'|g")
-                udir_list="$udir_list $udir_str"
-                echo -e "$(date "+%F %T") adding $udir" |tee -a $BACKUP/$user.log
-                
-                wait_for_backup_if_it_is_not_time_for_backup
-                
-                # Backup files and dirs
-                tar --anchored -cpf- ${fargs[@]} $udir |gzip -$BACKUP_GZIP - > $tmpdir/user_dir/$udir.tar.gz
+
+        for udir in "${user_entries[@]}"; do
+            case "$udir" in
+                conf|web|dns|tmp|mail) continue ;;
+            esac
+            if [[ "$udir" != *,* && ",$USER," == *",$udir,"* ]]; then
+                continue
+            fi
+
+            ((i ++))
+            printf '%s adding %q\n' "$(date "+%F %T")" "$udir" | tee -a "$BACKUP/$user.log"
+            wait_for_backup_if_it_is_not_time_for_backup
+
+            (
+                set -o pipefail
+                create_backup_tar_as_user --anchored --no-unquote -cpf - "${fargs[@]}" -- "$udir" | \
+                    gzip "-$BACKUP_GZIP" > "$tmpdir/user_dir/$udir.tar.gz"
+            ) || {
+                rm -rf -- "$tmpdir"
+                check_result "$E_FORBIDEN" "Cannot back up user entry $udir"
+            }
+
+            # The panel's backup index uses one line with comma-separated entries.
+            if [[ "$udir" != *[$'\r\n,']* ]]; then
+                udir_str=${udir//\'/\\\'}
+                udir_list+="${udir_list:+,}$udir_str"
             fi
         done
-        set +f
-        udir_list=$(echo "$udir_list" |sed -e "s/  */\ /g" -e "s/^ //")
-        
+
         # Print total
         if [ "$i" -eq 1 ]; then
             echo -e "$(date "+%F %T") *** $i user directory ***" |\
@@ -616,7 +671,7 @@ local_backup(){
         if [ "$disk_usage" -ge "$BACKUP_DISK_LIMIT" ]; then
             rm -rf $tmpdir
             rm -f $BACKUP/$user.log
-            sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+            remove_backup_queue_task "/ $user /d"
             echo "Not enough disk space" |$SENDMAIL -s "$subj" $email $notify
             check_result "$E_DISK" "Not enough dsk space"
         fi
@@ -654,12 +709,12 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_NOTEXIST" "$error"
     fi
 
     # Parse config
-    source $VESTA/conf/ftp.backup.conf
+    source /usr/local/vesta/conf/ftp.backup.conf
 
     # Set default port
     if [ -z "$(grep 'PORT=' $VESTA/conf/ftp.backup.conf)" ]; then
@@ -672,7 +727,7 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_PARSING" "$error"
     fi
 
@@ -687,7 +742,7 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_CONNECT" "$error"
     fi
 
@@ -705,7 +760,7 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_FTP" "$error"
     fi
 
@@ -835,12 +890,12 @@ sftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_NOTEXIST" "$error"
     fi
 
     # Parse config
-    source $VESTA/conf/sftp.backup.conf
+    source /usr/local/vesta/conf/sftp.backup.conf
 
     # Set default port
     if [ -z "$(grep 'PORT=' $VESTA/conf/sftp.backup.conf)" ]; then
@@ -853,7 +908,7 @@ sftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_PARSING" "$error"
     fi
 
@@ -878,7 +933,7 @@ sftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$rc" "$error"
     fi
 
@@ -946,7 +1001,7 @@ sftp_backup() {
 google_backup() {
 
     # Defining google settings
-    source $VESTA/conf/google.backup.conf
+    source /usr/local/vesta/conf/google.backup.conf
     gsutil="$VESTA/3rdparty/gsutil/gsutil"
     export BOTO_CONFIG="$VESTA/conf/.google.backup.boto"
 
@@ -1038,7 +1093,7 @@ backup_str="$backup_str DNS='${dns_list// /,}'"
 backup_str="$backup_str MAIL='${mail_list// /,}'"
 backup_str="$backup_str DB='${db_list// /,}'"
 backup_str="$backup_str CRON='$cron_list'"
-backup_str="$backup_str UDIR='${udir_list// /,}'"
+backup_str="$backup_str UDIR='$udir_list'"
 backup_str="$backup_str RUNTIME='$run_time' TIME='$time' DATE='$date'"
 echo "$backup_str" >> $USER_DATA/backup.conf
 
@@ -1048,7 +1103,7 @@ mv -f $USER_DATA/backup.conf_ $USER_DATA/backup.conf
 chmod 660 $USER_DATA/backup.conf
 
 # Deleting task from queue
-sed -i "/v-backup-user $user /d" $VESTA/data/queue/backup.pipe
+remove_backup_queue_task "/v-backup-user $user /d"
 
 U_BACKUPS=$(grep BACKUP $USER_DATA/backup.conf |wc -l)
 update_user_value "$user" '$U_BACKUPS' "$U_BACKUPS"

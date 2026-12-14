@@ -32,9 +32,9 @@ param2=$2
 optional_param=${3-default_value}
 
 # Includes (always include these in order)
-source $VESTA/func/main.sh
-source $VESTA/func/[domain|db|ip].sh  # as needed
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/[domain|db|ip].sh  # as needed
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting (if needed)
 format_domain

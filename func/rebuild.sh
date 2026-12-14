@@ -435,6 +435,7 @@ rebuild_mail_domain_conf() {
 
     # Rebuilding exim config structure
     if [[ "$MAIL_SYSTEM" =~ exim ]]; then
+        prepare_mail_storage_directory 770 existing "$domain_idn" || return 1
         rm -f /etc/$MAIL_SYSTEM/domains/$domain_idn
         mkdir -p $HOMEDIR/$user/conf/mail/$domain
         ln -s $HOMEDIR/$user/conf/mail/$domain \
@@ -471,11 +472,6 @@ rebuild_mail_domain_conf() {
         # Removing symbolic link if domain is suspended
         if [ "$SUSPENDED" = 'yes' ]; then
             rm -f /etc/exim/domains/$domain_idn
-        fi
-
-        # Adding mail directiry
-        if [ ! -e $HOMEDIR/$user/mail/$domain_idn ]; then
-            mkdir $HOMEDIR/$user/mail/$domain_idn
         fi
 
         # Adding catchall email
@@ -535,11 +531,9 @@ rebuild_mail_domain_conf() {
         chmod 771 $HOMEDIR/$user/conf/mail/$domain
         chmod 660 $HOMEDIR/$user/conf/mail/$domain/*
         chmod 771 /etc/$MAIL_SYSTEM/domains/$domain_idn
-        chmod 770 $HOMEDIR/$user/mail/$domain_idn
         chown -R $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain
         chown -R dovecot:mail $HOMEDIR/$user/conf/mail/$domain/passwd
         chown $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain/accounts
-        chown $user:mail $HOMEDIR/$user/mail/$domain_idn
     fi
 
     # Update counters

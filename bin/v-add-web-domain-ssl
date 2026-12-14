@@ -36,10 +36,10 @@ domain=$(idn -t --quiet -u "$domain" )
 domain_idn=$(idn -t --quiet -a "$domain")
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/ip.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/ip.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
@@ -144,13 +144,13 @@ if [ ! -z "$UPDATE_HOSTNAME_SSL" ] && [ "$UPDATE_HOSTNAME_SSL" = "yes" ]; then
 fi
 
 UPDATE_SSL_SCRIPT=''
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 if [ ! -z "$UPDATE_SSL_SCRIPT" ]; then
     eval "$UPDATE_SSL_SCRIPT $user $domain"
 fi
 
 UPDATE_SSL_SCRIPT2=''
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 if [ ! -z "$UPDATE_SSL_SCRIPT2" ]; then
     eval "$UPDATE_SSL_SCRIPT2 $user $domain"
 fi

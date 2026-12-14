@@ -15,8 +15,8 @@ hash=$2; HIDE=2
 ip=${3-127.0.0.1}
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/conf/vesta.conf
 
 time_n_date=$(date +'%T %F')
 time=$(echo "$time_n_date" |cut -f 1 -d \ )

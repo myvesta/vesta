@@ -1,6 +1,6 @@
 #!/bin/bash
 # info: Calculate the size of the garbage
-# options: NONE
+# options: [-q]
 #
 # The function is calculating the size of the garbage
 
@@ -13,6 +13,10 @@ if [ "$whoami" != "root" ]; then
     echo "You must be root to execute this script"
     exit 1
 fi
+
+# Includes
+source "/usr/local/vesta/func/main.sh"
+source "/usr/local/vesta/conf/vesta.conf"
 
 #----------------------------------------------------------#
 #                       Action                             #
@@ -85,31 +89,32 @@ total_bytes=0
 # Home garbage
 
 clean_home() {
-    add_bytes < <( nice -n 19 ionice -c 3 find $1/*/tmp/ -type f -printf "%b\n" 2>/dev/null )
-    find $1/ -name '.wp-cli' -type d 2>/dev/null | while read -r d; do
+    local home_dir=$1
+    add_bytes < <( nice -n 19 ionice -c 3 find "$home_dir"/*/tmp/ -type f -printf "%b\n" 2>/dev/null )
+    find "$home_dir"/ -name '.wp-cli' -type d 2>/dev/null | while read -r d; do
         add_bytes < <( find "$d" -type f -printf "%b\n" 2>/dev/null )
     done
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/aiowps_backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/envato-backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/ai1wm-backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/wpvividbackups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/updraft/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/plugins/ezpz-one-click-backup/backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/backups-dup-lite/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/wp-content/cache/ -type f ! -name ".htaccess" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( find $1/*/web/*/public_html/ -type f -name "*.wpress" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/aiowps_backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/envato-backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/ai1wm-backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/wpvividbackups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/updraft/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/plugins/ezpz-one-click-backup/backups/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/backups-dup-lite/ -type f ! -name ".htaccess" ! -name "index.php" ! -name "index.html" ! -name "web.config" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/wp-content/cache/ -type f ! -name ".htaccess" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( find "$home_dir"/*/web/*/public_html/ -type f -name "*.wpress" -printf "%b\n" 2>/dev/null )
 
-    add_bytes < <( nice -n 19 ionice -c 3 find $1/*/tmp/ -type f -mtime +1 -printf "%b\n" 2>/dev/null )
+    add_bytes < <( nice -n 19 ionice -c 3 find "$home_dir"/*/tmp/ -type f -mtime +1 -printf "%b\n" 2>/dev/null )
 
-    add_bytes < <( nice -n 19 ionice -c 3 find $1/*/web/*/public_html/ -type f -name "error_log" -printf "%b\n" 2>/dev/null )
-    add_bytes < <( nice -n 19 ionice -c 3 find $1/*/web/*/public_html/ -type f -name "error_log.txt" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( nice -n 19 ionice -c 3 find "$home_dir"/*/web/*/public_html/ -type f -name "error_log" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( nice -n 19 ionice -c 3 find "$home_dir"/*/web/*/public_html/ -type f -name "error_log.txt" -printf "%b\n" 2>/dev/null )
 
-    add_bytes < <( nice -n 19 ionice -c 3 find $1/ -type f -name "*.log" -printf "%b\n" 2>/dev/null )
+    add_bytes < <( nice -n 19 ionice -c 3 find "$home_dir"/ -type f -name "*.log" -printf "%b\n" 2>/dev/null )
 }
 
 clean_home "/home"
-if [ -d "/hdd/home" ]; then
-    clean_home "/hdd/home"
+if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -d "$ADDITIONAL_HOME_MOUNT_POINT" ]]; then
+    clean_home "${ADDITIONAL_HOME_MOUNT_POINT%/}"
 fi
 
 total_bytes_home=$total_bytes

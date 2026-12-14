@@ -15,9 +15,9 @@ domain=$2
 domain_idn=$2
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
@@ -50,12 +50,12 @@ if [ -e "$home_dir" ]; then
     disk_usage=$(nice -n 19 du -shm $home_dir | cut -f 1 )
 fi
 
-# Defining hdd home directory
-home_dir="/hdd$HOMEDIR/$user/web/$domain/"
+# Secondary home directory
+home_dir="$ADDITIONAL_HOME_MOUNT_POINT/$user/web/$domain/"
 
 # Checking home directory exist
-if [ -e "$home_dir" ] && [[ ! -L "$home_dir" ]]; then
-    disk_usage2=$(nice -n 19 du -shm $home_dir | cut -f 1 )
+if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -e "$home_dir" && ! -L "$home_dir" ]]; then
+    disk_usage2=$(nice -n 19 du -shm "$home_dir" | cut -f 1 )
     disk_usage=$(( disk_usage + disk_usage2 ))
 fi
 

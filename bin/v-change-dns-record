@@ -20,8 +20,8 @@ restart=$6
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Check the raw argument before idn or shell substitution can discard a newline.
 [[ $4 != *$'\n'* && $4 != *$'\r'* ]] || check_result "$E_INVALID" 'Multiline DNS value'

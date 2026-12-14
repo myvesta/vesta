@@ -17,9 +17,9 @@ password=$4; HIDE=4
 restart=$5
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
@@ -43,22 +43,32 @@ is_password_valid
 # Defining statistic dir
 stats_dir="$HOMEDIR/$user/web/$domain/stats"
 conf_dir="$HOMEDIR/$user/conf/web"
+check_web_directory "$stats_dir" || check_result "$E_FORBIDEN" "Invalid statistics directory"
 
-# Adding htaccess file
+# Write authentication files as the site owner and replace existing entries.
+salt=$(generate_password "$PW_MATRIX" "8")
+stats_pass=$("$BIN/v-generate-password-hash" md5 "$salt" "$password")
+printf '%s\n' "$stats_user:$stats_pass" | write_web_stats "$stats_dir" '
+    temporary=$(mktemp -d -- .auth.XXXXXXXX) || exit 1
+    (
+        trap '\''rm -rf -- "$temporary"'\'' EXIT
+        cat > "$temporary/.htpasswd" &&
+            chmod 644 "$temporary/.htpasswd" || exit 1
+        if [[ "$1" != nginx ]]; then
+            printf "%s\n" "AuthUserFile $2/.htpasswd" "AuthName \"Web Statistics\"" \
+                "AuthType Basic" "Require valid-user" > "$temporary/.htaccess" &&
+                chmod 644 "$temporary/.htaccess" &&
+                mv -fT -- "$temporary/.htaccess" .htaccess || exit 1
+        fi
+        mv -fT -- "$temporary/.htpasswd" .htpasswd
+    )
+' "$WEB_SYSTEM" "$stats_dir"
+check_result $? "Cannot write authentication files in $stats_dir" "$E_FORBIDEN"
+
 if [ "$WEB_SYSTEM" = 'nginx' ]; then
     echo "auth_basic \"Web Statistics\";" > $conf_dir/$domain.auth
     echo "auth_basic_user_file $stats_dir/.htpasswd;" >> $conf_dir/$domain.auth
-else
-    echo "AuthUserFile $stats_dir/.htpasswd" > $stats_dir/.htaccess
-    echo "AuthName \"Web Statistics\"" >> $stats_dir/.htaccess
-    echo "AuthType Basic" >> $stats_dir/.htaccess
-    echo "Require valid-user" >> $stats_dir/.htaccess
 fi
-
-# Generating htaccess user and password
-salt=$(generate_password "$PW_MATRIX" "8")
-stats_pass=$($BIN/v-generate-password-hash md5 $salt $password)
-echo "$stats_user:$stats_pass" > $stats_dir/.htpasswd
 
 
 #----------------------------------------------------------#

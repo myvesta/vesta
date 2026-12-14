@@ -17,17 +17,151 @@ check_web_directory() {
     done
 }
 
-enter_web_directory() {
-    local directory=$1
-    check_web_directory "$directory" || return 1
-    cd -P -e -- "$directory" || return 1
-
-    # Check the physical working directory in case a component changed during cd.
-    if [ "$PWD" != "$directory" ]; then
-        printf 'Error: directory changed while entering %s\n' "$directory" >&2
+# Bash 5.0 can report failure for cd -P -e after a successful directory change.
+enter_physical_directory() {
+    local directory=$1 expected=$2 physical
+    cd -P -- "$directory" || return 1
+    if ! IFS= read -r -d '' physical < <(realpath -e -z -- .) ||
+        [[ "$physical" != "$expected" ]]; then
+        printf 'Error: physical directory does not match %s\n' "$expected" >&2
         return 1
     fi
 }
+
+enter_web_directory() {
+    check_web_directory "$1" && enter_physical_directory "$1" "$1"
+}
+
+# Enter one component from a verified parent. Check both the literal link target
+# and the physical working directory before operating on the opened directory.
+enter_mail_storage_component() {
+    local name=$1 hdd_directory=$2 target expected
+    case "$name" in ''|.|..|*/*) return 1 ;; esac
+    expected="$PWD/$name"
+
+    if IFS= read -r -d '' target < <(readlink -z -- "./$name"); then
+        if [[ -z "${ADDITIONAL_HOME_MOUNT_POINT%/}" ||
+            ( "$target" != "$hdd_directory" && "$target" != "${3:-$hdd_directory}" ) ]]; then
+            printf 'Error: refusing symbolic link %s\n' "$expected" >&2
+            return 1
+        fi
+        expected=$hdd_directory
+    fi
+
+    enter_physical_directory "./$name" "$expected"
+}
+
+enter_mail_storage_root() {
+    local home="${HOMEDIR%/}/$user" hdd_root="${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail"
+    enter_physical_directory "$home" "$home" &&
+        enter_mail_storage_component mail "$hdd_root" "$hdd_root/"
+}
+
+enter_mail_domain_directory() {
+    enter_mail_storage_root &&
+        enter_mail_storage_component "$1" "${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail/$1"
+}
+
+# The caller must already be inside the verified mail domain directory.
+enter_mail_account_directory() {
+    enter_mail_storage_component "$2" "${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail/$1/$2"
+}
+
+# Create storage, or use an existing directory behind an approved HDD link.
+# Rebuilds can also reuse an existing local directory.
+prepare_mail_storage_directory() (
+    local mode=$1 operation=$2 domain=$3 name=$3 hdd_directory="${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail/$3"
+    if (( $# == 4 )); then
+        enter_mail_domain_directory "$domain" || return 1
+        name=$4
+        hdd_directory+=/$name
+    else
+        enter_mail_storage_root || return 1
+    fi
+    case "$name" in ''|.|..|*/*) return 1 ;; esac
+
+    if [[ ! -L "./$name" ]] && { [[ "$operation" == new ]] || [[ ! -d "./$name" ]]; }; then
+        umask 077
+        mkdir -- "./$name" || return 1
+    fi
+    enter_mail_storage_component "$name" "$hdd_directory" &&
+        chmod "$mode" -- . && chown -h -- "$user:mail" .
+)
+
+# GNU tar can finish creating an archive with status 1 when a file changes.
+# Handle that status inside sudo so a sudo failure still reaches the caller.
+create_backup_tar_as_user() {
+    sudo -u "$user" -- bash -c '
+        status=0
+        tar "$@" || status=$?
+        if (( status == 1 )); then
+            exit 0
+        fi
+        exit "$status"
+    ' bash "$@"
+}
+
+# Archive the contents under the mailbox name without following nested links.
+archive_linked_mail_account() (
+    local domain=$1 account=$2 prefix=$2
+    enter_mail_account_directory "$domain" "$account" || return 1
+    prefix=${prefix//\\/\\\\}
+    prefix=${prefix//&/\\&}
+    prefix=${prefix//#/\\#}
+    create_backup_tar_as_user --no-unquote --transform="flags=rh;s#^\\.#$prefix#" -cpf - -- .
+)
+
+restore_mail_accounts() (
+    local domain=$1 archive=$2 account members member strip_count
+    local -a linked=() exclusions=()
+    enter_mail_domain_directory "$domain" || return 1
+    shopt -s nullglob
+    for account in *; do
+        [[ -L "./$account" ]] && linked+=("$account")
+    done
+
+    if (( ${#linked[@]} > 0 )); then
+        set -o pipefail
+        members=$(tar --quoting-style=escape -tzf "$archive" | awk -F/ '
+            $1 == "." && length($2) { print "./" $2; next }
+            length($1) { print $1 }
+        ' | sort -u) || return 1
+
+        for account in "${linked[@]}"; do
+            if grep -Fxq -- "$account" <<< "$members"; then
+                member=$account
+                strip_count=1
+            elif grep -Fxq -- "./$account" <<< "$members"; then
+                member=./$account
+                strip_count=2
+            else
+                continue
+            fi
+            (
+                enter_mail_account_directory "$domain" "$account" &&
+                    sudo -u "$user" -- tar --no-unquote -xzpf - --strip-components="$strip_count" -- "$member" < "$archive"
+            ) || return 1
+            exclusions+=( "--exclude=$account" "--exclude=./$account" )
+        done
+    fi
+
+    sudo -u "$user" -- bash -c 'chmod u+w . && exec tar -xzpf - "$@"' \
+        bash --anchored --no-wildcards "${exclusions[@]}" < "$archive"
+)
+
+# Work in a verified stats directory and perform filesystem changes as its owner.
+write_web_stats() (
+    local directory=$1 script=$2
+    shift 2
+    enter_web_directory "$directory" || return 1
+    sudo -u "$user" -- bash -c '
+        exec 9< . && flock -w 10 9 || exit 1
+        if [[ ! -w . ]]; then
+            chmod u+w . || exit 1
+            trap "chmod u-w ." EXIT
+        fi
+    '"$script" bash "$@"
+)
 
 # Use a file descriptor for chmod, since a find result can be replaced before chmod runs.
 fix_web_modes() {
@@ -221,6 +355,13 @@ add_web_config() {
     domain_idn=$domain
     format_domain_idn
 
+    # Rebuilds can also supply extension lists from existing records.
+    local proxy_extensions=${PROXY_EXT//,/|}
+    proxy_extensions=${proxy_extensions//\\/\\\\}
+    proxy_extensions=${proxy_extensions//\//\\/}
+    proxy_extensions=${proxy_extensions//&/'\&'}
+    proxy_extensions=${proxy_extensions//$'\n'/$'\\\n'}
+
     cat $WEBTPL/$1/$WEB_BACKEND/$2 | \
         sed -e "s|%ip%|$local_ip|g" \
             -e "s|%domain%|$domain|g" \
@@ -237,7 +378,7 @@ add_web_config() {
             -e "s|%proxy_system%|$PROXY_SYSTEM|g" \
             -e "s|%proxy_port%|$PROXY_PORT|g" \
             -e "s|%proxy_ssl_port%|$PROXY_SSL_PORT|g" \
-            -e "s/%proxy_extentions%/${PROXY_EXT//,/|}/g" \
+            -e "s/%proxy_extentions%/$proxy_extensions/g" \
             -e "s|%user%|$user|g" \
             -e "s|%group%|$user|g" \
             -e "s|%home%|$HOMEDIR|g" \
@@ -759,7 +900,19 @@ is_domain_new() {
 
 # Get domain variables
 get_domain_values() {
-    parse_config_variables "$(grep "DOMAIN='$domain'" $USER_DATA/$1.conf)"
+    parse_config_variables "$(grep -F -- "DOMAIN='$domain'" "$USER_DATA/$1.conf")"
+}
+
+# Resolve the path before writing it to both passwd and web.conf.
+resolve_web_ftp_path() {
+    local web_root="$HOMEDIR/$user/web/$domain"
+    is_ftp_path_format_valid "$1"
+    if ! IFS= read -r -d '' ftp_path_a < <(readlink -fz -- "$web_root/$1") ||
+        [[ $ftp_path_a != "$web_root" && $ftp_path_a != "$web_root/"* ]]; then
+        check_result "$E_INVALID" 'FTP path must be inside the web domain'
+    fi
+    ftp_path_r=${ftp_path_a#"$web_root"}
+    is_ftp_path_format_valid "$ftp_path_r"
 }
 
 # Ensure that pool.d folders are not empty

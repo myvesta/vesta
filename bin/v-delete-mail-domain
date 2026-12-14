@@ -16,9 +16,9 @@ domain=$2
 domain_idn=$2
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
@@ -51,8 +51,8 @@ if [[ "$MAIL_SYSTEM" =~ exim ]]; then
     rm -f /etc/$MAIL_SYSTEM/domains/$domain_idn
     rm -rf $HOMEDIR/$user/conf/mail/$domain
     rm -rf $HOMEDIR/$user/mail/$domain_idn
-    if [ -d "/hdd/home/$user/mail/$domain_idn" ]; then
-        rm -rf /hdd/home/$user/mail/$domain_idn
+    if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -d "$ADDITIONAL_HOME_MOUNT_POINT/$user/mail/$domain_idn" ]]; then
+        rm -rf -- "$ADDITIONAL_HOME_MOUNT_POINT/$user/mail/$domain_idn"
     fi
 fi
 

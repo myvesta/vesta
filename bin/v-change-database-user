@@ -16,10 +16,10 @@ dbuser="$user"_"$3"
 password=$4; HIDE=4
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/db.sh
-source $VESTA/func/rebuild.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/func/rebuild.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
@@ -33,8 +33,7 @@ is_object_valid 'user' 'USER' "$user"
 is_object_unsuspended 'user' 'USER' "$user"
 is_object_valid 'db' 'DB' "$database"
 is_object_unsuspended 'db' 'DB' "$database"
-is_password_valid
-dbpass="$password"
+read_database_password
 
 
 #----------------------------------------------------------#

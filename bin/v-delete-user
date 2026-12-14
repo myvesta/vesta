@@ -15,11 +15,11 @@ user=$1
 restart=$2
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/domain.sh
-source $VESTA/func/db.sh
-source $VESTA/func/ip.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/domain.sh
+source /usr/local/vesta/func/db.sh
+source /usr/local/vesta/func/ip.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
@@ -94,8 +94,8 @@ fi
 # Deleting user directories
 chattr -i $HOMEDIR/$user/conf
 rm -rf $HOMEDIR/$user
-if [ -d "/hdd/home/$user" ]; then
-    rm -rf /hdd/home/$user
+if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -d "$ADDITIONAL_HOME_MOUNT_POINT/$user" ]]; then
+    rm -rf -- "$ADDITIONAL_HOME_MOUNT_POINT/$user"
 fi
 rm -f /var/spool/mail/$user
 rm -f /var/spool/cron/$user

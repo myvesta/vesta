@@ -14,7 +14,7 @@ user=$1
 
 # Includes
 source /usr/local/vesta/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#
@@ -88,7 +88,7 @@ for user in $user_list; do
 
     # Checking ip
     for ip in $(ls $VESTA/data/ips) ;do
-        source $VESTA/data/ips/$ip
+        source /usr/local/vesta/data/ips/$ip
         if [ "$OWNER" = "$user" ]; then
             IP_OWNED=$((IP_OWNED + 1))
             IP_AVAIL=$((IP_AVAIL + 1))

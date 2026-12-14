@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 export VESTA=$fixture
@@ -19,7 +19,7 @@ sed 's@^source /usr/local/vesta/func/error.sh$@source "$VESTA/func/error.sh"@' \
     "$repo/func/main.sh" > "$VESTA/func/main.sh"
 cp "$repo/func/"{domain,error}.sh "$VESTA/func/"
 for script in v-list-dns-records v-suspend-dns-record v-unsuspend-dns-record v-change-dns-record; do
-    sed 's@^source /usr/local/vesta/func/main.sh$@source "$VESTA/func/main.sh"@' \
+    sed -E 's@^([[:blank:]]*source[[:blank:]]+"?)/usr/local/vesta/@\1$VESTA/@' \
         "$repo/bin/$script" > "$VESTA/bin/$script"
 done
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${@: -1}"\n' > "$VESTA/bin/idn"

@@ -2240,6 +2240,7 @@ secretquery=''
 if [ ! -z "$secret_url" ]; then
     echo "=== Set secret URL: $secret_url"
     echo "<?php \$login_url='$secret_url';" > /usr/local/vesta/web/inc/login_url.php
+    chown admin:admin /usr/local/vesta/web/inc/login_url.php
     chmod 0600 /usr/local/vesta/web/inc/login_url.php
     secretquery="?$secret_url"
 fi
@@ -2261,7 +2262,7 @@ echo "FILEMANAGER_KEY='FREEFM'" >> $VESTA/conf/vesta.conf
 
 # Removing old PHP sessions files
 touch /var/spool/cron/crontabs/root
-echo "10 2 * * 6 sudo find /home/*/tmp/ -type f -mtime +5 -exec rm {} \;" >> /var/spool/cron/crontabs/root
+echo '10 2 * * 6 find -P /home/*/tmp -mindepth 1 -type f -mtime +5 -delete' >> /var/spool/cron/crontabs/root
 
 if [ -f "/root/.bash_profile" ]; then
     echo "=== Adding v-cd-www alias to root bash profile"

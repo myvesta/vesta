@@ -542,7 +542,7 @@ if (!empty($_POST['save'])) {
     }
 
     // Update ftp account
-    if (!empty($_POST['v_ftp_user'])) {
+    if (empty($_SESSION['error_msg']) && !empty($_POST['v_ftp_user'])) {
         $v_ftp_users_updated = array();
         foreach ($_POST['v_ftp_user'] as $i => $v_ftp_user_data) {
             if (empty($v_ftp_user_data['v_ftp_user'])) {
@@ -637,19 +637,23 @@ if (!empty($_POST['save'])) {
                 $v_ftp_username_for_emailing = $v_ftp_user_data['v_ftp_user'];
                 $v_ftp_username = $user . '_' . $v_ftp_user_data['v_ftp_user']; //preg_replace("/^".$user."_/", "", $v_ftp_user_data['v_ftp_user']);
                 $v_ftp_username = escapeshellarg($v_ftp_username);
-                    $v_ftp_path = escapeshellarg(trim($v_ftp_user_data['v_ftp_path']));
-                    if(escapeshellarg(trim($v_ftp_user_data['v_ftp_path_prev'])) != $v_ftp_path) {
-                        exec (VESTA_CMD."v-change-web-domain-ftp-path ".$v_username." ".$v_domain." ".$v_ftp_username." ".$v_ftp_path, $output, $return_var);
-                    }
+                $v_ftp_path = escapeshellarg(trim($v_ftp_user_data['v_ftp_path']));
+                if (escapeshellarg(trim($v_ftp_user_data['v_ftp_path_prev'])) != $v_ftp_path) {
+                    exec (VESTA_CMD."v-change-web-domain-ftp-path ".$v_username." ".$v_domain." ".$v_ftp_username." ".$v_ftp_path, $output, $return_var);
+                    check_return_code($return_var, $output);
+                    unset($output);
+                }
 
                 // Change FTP account password
-                if (!empty($v_ftp_user_data['v_ftp_password'])) {
+                if (empty($_SESSION['error_msg']) && !empty($v_ftp_user_data['v_ftp_password'])) {
                     $v_ftp_password = tempnam("/tmp","vst");
                     $fp = fopen($v_ftp_password, "w");
                     fwrite($fp, $v_ftp_user_data['v_ftp_password']."\n");
                     fclose($fp);
                     exec (VESTA_CMD."v-change-web-domain-ftp-password ".$v_username." ".$v_domain." ".$v_ftp_username." ".$v_ftp_password, $output, $return_var);
                     unlink($v_ftp_password);
+                    check_return_code($return_var, $output);
+                    unset($output);
 
                     $to = $v_ftp_user_data['v_ftp_email'];
                     $subject = __("FTP login credentials");
@@ -659,9 +663,6 @@ if (!empty($_POST['save'])) {
                     send_email($to, $subject, $mailtext, $from);
                     unset($v_ftp_email);
                 }
-                check_return_code($return_var, $output);
-                unset($output);
-
                 $v_ftp_users_updated[] = array(
                     'is_new'            => 0,
                     'v_ftp_user'        => $v_ftp_username,
@@ -704,7 +705,7 @@ if (!empty($_POST['save'])) {
 
 
 $v_ftp_users_raw = explode(':', $v_ftp_user);
-$v_ftp_users_paths_raw = explode(':', $data[$v_domain]['FTP_PATH']);
+$v_ftp_users_paths_raw = explode(':', $data[$_GET['domain']]['FTP_PATH'] ?? '');
 $v_ftp_users = array();
 foreach ($v_ftp_users_raw as $v_ftp_user_index => $v_ftp_user_val) {
     if (empty($v_ftp_user_val)) {

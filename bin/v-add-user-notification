@@ -16,8 +16,8 @@ notice=$(echo $3 |sed "s/'/%quote%/g")
 type=$4
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/conf/vesta.conf
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/conf/vesta.conf
 
 
 #----------------------------------------------------------#

@@ -14,8 +14,8 @@ ip=$1
 format=${2-shell}
 
 # Includes
-source $VESTA/func/main.sh
-source $VESTA/func/ip.sh
+source /usr/local/vesta/func/main.sh
+source /usr/local/vesta/func/ip.sh
 
 # JSON list function
 json_list() {
@@ -81,7 +81,7 @@ fi
 #----------------------------------------------------------#
 
 # Parsing ip
-source $VESTA/data/ips/$ip
+source /usr/local/vesta/data/ips/$ip
 
 # Listing data
 case $format in
