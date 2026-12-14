@@ -6,6 +6,7 @@ export myvesta_main_sh_loaded
 # Internal variables
 export VESTA="${VESTA:-/usr/local/vesta}"
 HOMEDIR='/home'
+ADDITIONAL_HOME_MOUNT_POINT='/hdd/home'
 BACKUP='/backup'
 BACKUP_GZIP=9
 BACKUP_DISK_LIMIT=95

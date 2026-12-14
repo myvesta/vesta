@@ -82,8 +82,9 @@ if [ ! -z "$web_data" ]; then
     # Move data
     mv $HOMEDIR/$owner/web/$domain $HOMEDIR/$user/web/
 
-    if [ -d "/hdd/home/$owner/web/$domain" ]; then
-        $BIN/v-move-folder-and-make-symlink /hdd/home/$owner/web/$domain /hdd/home/$user/web/$domain
+    if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -d "$ADDITIONAL_HOME_MOUNT_POINT/$owner/web/$domain" ]]; then
+        $BIN/v-move-folder-and-make-symlink "${ADDITIONAL_HOME_MOUNT_POINT%/}/$owner/web/$domain" \
+            "${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/web/$domain"
     fi
 
     # Change ownership
@@ -156,8 +157,9 @@ if [ ! -z "$mail_data" ]; then
     # Move data
     mv $HOMEDIR/$owner/mail/$domain $HOMEDIR/$user/mail/
 
-    if [ -d "/hdd/home/$owner/mail/$domain" ]; then
-        $BIN/v-move-folder-and-make-symlink /hdd/home/$owner/mail/$domain /hdd/home/$user/mail/$domain
+    if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -d "$ADDITIONAL_HOME_MOUNT_POINT/$owner/mail/$domain" ]]; then
+        $BIN/v-move-folder-and-make-symlink "${ADDITIONAL_HOME_MOUNT_POINT%/}/$owner/mail/$domain" \
+            "${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail/$domain"
     fi
 
     # Change ownership

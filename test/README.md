@@ -14,11 +14,11 @@ Run `bash test/test-after-concrete-fixes/database-password-input.sh` to check th
 
 Run `bash test/test-after-concrete-fixes/domain-owner.sh` to check domain ownership scopes in an isolated fixture with a stubbed web owner lookup.
 
-Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check direct HDD links at the mail, domain and mailbox levels, rejection of mismatched and indirect targets, and archive round trips for linked mailboxes in an isolated fixture.
+Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check direct links under a secondary home configured in `vesta.conf` at the mail, domain and mailbox levels, rejection of mismatched and indirect targets, and archive round trips for linked mailboxes in an isolated fixture.
 
 Run `bash test/test-after-concrete-fixes/proxy-extensions.sh` to check proxy extension validation and HTTP and HTTPS template rendering in an isolated fixture.
 
-Run `bash test/test-after-concrete-fixes/web-domain-input.sh` to check valid web domain creation and listing, and to verify that control characters are rejected before records or web server configuration change.
+Run `bash test/test-after-concrete-fixes/web-domain-input.sh` to check valid web domain creation and listing, disk accounting under a secondary home configured in `vesta.conf`, and rejection of control characters before records or web server configuration change.
 
 Run `bash test/test-after-concrete-fixes/wordpress-install-directory.sh` to verify that the WordPress installer rejects redirected document roots before setup and clears only the intended entries in an isolated fixture.
 

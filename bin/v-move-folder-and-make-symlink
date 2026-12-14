@@ -120,7 +120,7 @@ fi
 ln -s "$TOFOLDER" "$FROMFOLDER"
 # without slashes on the end of the path of both folders
 
-chown -h $USER:$GROUP $FROMFOLDER
+chown -h "$USER:$GROUP" "$FROMFOLDER"
 # without slash on the end of the path of the folder
 
 #----------------------------------------------------------#

@@ -12,17 +12,16 @@ export PATH="$VESTA/bin:$PATH"
 user=fixture
 data="$VESTA/data/users/$user"
 home="$VESTA/home/$user"
-disk="$VESTA/hdd/home/$user/mail"
+secondary_mount="$VESTA/secondary storage"
+disk="$secondary_mount/$user/mail"
 routes="$VESTA/etc/exim4/domains"
 mkdir -p "$VESTA"/{bin,conf,func,log} "$home"/{conf/mail,mail} "$disk" "$data/mail" "$routes"
 
-# Keep all filesystem operations inside the fixture, including Exim and HDD paths.
+# Redirect local home and Exim paths into the fixture.
 sed -e 's@^HOMEDIR=.*@HOMEDIR="$VESTA/home"@' \
     -e 's@^source /usr/local/vesta/func/error.sh$@source "$VESTA/func/error.sh"@' \
     "$source_dir/func/main.sh" > "$VESTA/func/main.sh"
-cp "$source_dir/func/error.sh" "$VESTA/func/"
-sed 's@/hdd/home/\$user/mail@$VESTA/hdd/home/$user/mail@g' \
-    "$source_dir/func/domain.sh" > "$VESTA/func/domain.sh"
+cp "$source_dir/func/"{error,domain}.sh "$VESTA/func/"
 sed 's@/etc/\$MAIL_SYSTEM/domains@$VESTA/etc/$MAIL_SYSTEM/domains@g' \
     "$source_dir/bin/v-add-mail-domain" > "$VESTA/bin/v-add-mail-domain"
 sed 's@/usr/local/vesta/bin/v-get-debian-version@"$BIN/v-get-debian-version"@' \
@@ -46,12 +45,13 @@ EOF
 printf '#!/usr/bin/env bash\necho 13\n' > "$VESTA/bin/v-get-debian-version"
 printf '#!/usr/bin/env bash\necho fixture-hash\n' > "$VESTA/bin/v-generate-password-hash"
 chmod +x "$VESTA/bin/"{chown,sudo,v-get-debian-version,v-generate-password-hash}
-printf "MAIL_SYSTEM='exim4'\nDNS_SYSTEM=''\nWEB_SYSTEM=''\n" > "$VESTA/conf/vesta.conf"
+printf "MAIL_SYSTEM='exim4'\nDNS_SYSTEM=''\nWEB_SYSTEM=''\nADDITIONAL_HOME_MOUNT_POINT='%s/'\n" \
+    "$secondary_mount" > "$VESTA/conf/vesta.conf"
 printf "USER='fixture' SUSPENDED='no'\nMAIL_DOMAINS='unlimited'\nMAIL_ACCOUNTS='unlimited'\nU_MAIL_DOMAINS='0'\nU_MAIL_ACCOUNTS='0'\n" > "$data/user.conf"
 touch "$data/mail.conf"
+source "$VESTA/func/main.sh"
+source "$VESTA/conf/vesta.conf"
 source "$VESTA/func/domain.sh"
-HOMEDIR="$VESTA/home"
-USER_DATA=$data
 
 add_domain() {
     local domain=$1 expected=$2 output status=0
@@ -117,9 +117,9 @@ grep -Fq "ACCOUNT='linked'" "$data/mail/$domain.conf"
 add_account local 0
 test "$(stat -c %a "$home/mail/$domain/local")" = 700
 
-mkdir -p -- "$VESTA/hdd/home/another/mail/$domain/otheruser" \
+mkdir -p -- "$secondary_mount/another/mail/$domain/otheruser" \
     "$disk/$domain/otheraccount" "$disk/$domain/indirect" "$disk/other.example.test/otherdomain"
-ln -s -- "$VESTA/hdd/home/another/mail/$domain/otheruser" "$home/mail/$domain/otheruser"
+ln -s -- "$secondary_mount/another/mail/$domain/otheruser" "$home/mail/$domain/otheruser"
 ln -s -- "$disk/$domain/otheraccount" "$home/mail/$domain/wrongname"
 ln -s -- "$disk/other.example.test/otherdomain" "$home/mail/$domain/otherdomain"
 ln -s -- "$disk/$domain/indirect" "$VESTA/mailbox-alias"

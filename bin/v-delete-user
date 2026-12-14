@@ -94,8 +94,8 @@ fi
 # Deleting user directories
 chattr -i $HOMEDIR/$user/conf
 rm -rf $HOMEDIR/$user
-if [ -d "/hdd/home/$user" ]; then
-    rm -rf /hdd/home/$user
+if [[ -n "${ADDITIONAL_HOME_MOUNT_POINT%/}" && -d "$ADDITIONAL_HOME_MOUNT_POINT/$user" ]]; then
+    rm -rf -- "$ADDITIONAL_HOME_MOUNT_POINT/$user"
 fi
 rm -f /var/spool/mail/$user
 rm -f /var/spool/cron/$user

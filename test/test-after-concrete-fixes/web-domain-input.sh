@@ -31,6 +31,7 @@ sed 's@/etc/\$1/conf.d/vesta.conf@"$VESTA/etc/$1/conf.d/vesta.conf"@g' \
     "$source_dir/func/domain.sh" > "$VESTA/func/domain.sh"
 cp "$source_dir/func/"{ip,error}.sh "$VESTA/func/"
 sed 's@/var/log/@$VESTA/var/log/@g' "$source_dir/bin/v-add-web-domain" > "$VESTA/bin/v-add-web-domain"
+cp "$source_dir/bin/"v-update-web-domain{,s}-disk "$VESTA/bin/"
 for command in v-list-web-domain v-list-web-domains; do
     sed 's@^source /usr/local/vesta/func/main.sh$@source "$VESTA/func/main.sh"@' \
         "$source_dir/bin/$command" > "$VESTA/bin/$command"
@@ -75,6 +76,23 @@ printf 'OK: valid add and JSON listings exit 0, domain normalization and web con
 if [[ ${1-} == --valid-only ]]; then
     exit 0
 fi
+
+secondary_mount="$VESTA/secondary storage"
+secondary_site="$secondary_mount/$user/web/$domain"
+mkdir -p -- "$secondary_site"
+dd if=/dev/zero of="$secondary_site/data" bs=1M count=2 status=none
+printf "ADDITIONAL_HOME_MOUNT_POINT='%s/'\n" "$secondary_mount" >> "$VESTA/conf/vesta.conf"
+primary_size=$(du -shm "$home/web/$domain/" | cut -f 1)
+secondary_size=$(du -shm "$secondary_site/" | cut -f 1)
+(( secondary_size > 0 ))
+for command in v-update-web-domain-disk v-update-web-domains-disk; do
+    args=("$user")
+    [[ $command != v-update-web-domain-disk ]] || args+=("$domain")
+    sed -i "s/U_DISK='[^']*'/U_DISK='0'/" "$data/web.conf"
+    bash "$VESTA/bin/$command" "${args[@]}"
+    grep -Fq "U_DISK='$((primary_size + secondary_size))'" "$data/web.conf"
+done
+printf 'OK: both disk usage commands count the configured secondary web directory\n'
 
 assert_invalid_domain() {
     local status=0 output

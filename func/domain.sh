@@ -40,7 +40,8 @@ enter_mail_storage_component() {
     expected="$PWD/$name"
 
     if IFS= read -r -d '' target < <(readlink -z -- "./$name"); then
-        if [[ "$target" != "$hdd_directory" && "$target" != "${3:-$hdd_directory}" ]]; then
+        if [[ -z "${ADDITIONAL_HOME_MOUNT_POINT%/}" ||
+            ( "$target" != "$hdd_directory" && "$target" != "${3:-$hdd_directory}" ) ]]; then
             printf 'Error: refusing symbolic link %s\n' "$expected" >&2
             return 1
         fi
@@ -51,24 +52,25 @@ enter_mail_storage_component() {
 }
 
 enter_mail_storage_root() {
-    local home="${HOMEDIR%/}/$user" hdd_root="/hdd/home/$user/mail"
+    local home="${HOMEDIR%/}/$user" hdd_root="${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail"
     enter_physical_directory "$home" "$home" &&
         enter_mail_storage_component mail "$hdd_root" "$hdd_root/"
 }
 
 enter_mail_domain_directory() {
-    enter_mail_storage_root && enter_mail_storage_component "$1" "/hdd/home/$user/mail/$1"
+    enter_mail_storage_root &&
+        enter_mail_storage_component "$1" "${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail/$1"
 }
 
 # The caller must already be inside the verified mail domain directory.
 enter_mail_account_directory() {
-    enter_mail_storage_component "$2" "/hdd/home/$user/mail/$1/$2"
+    enter_mail_storage_component "$2" "${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail/$1/$2"
 }
 
 # Create storage, or use an existing directory behind an approved HDD link.
 # Rebuilds can also reuse an existing local directory.
 prepare_mail_storage_directory() (
-    local mode=$1 operation=$2 domain=$3 name=$3 hdd_directory="/hdd/home/$user/mail/$3"
+    local mode=$1 operation=$2 domain=$3 name=$3 hdd_directory="${ADDITIONAL_HOME_MOUNT_POINT%/}/$user/mail/$3"
     if (( $# == 4 )); then
         enter_mail_domain_directory "$domain" || return 1
         name=$4
