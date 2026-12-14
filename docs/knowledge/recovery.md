@@ -33,6 +33,8 @@ Mail backups store data from an approved HDD mailbox link under the mailbox name
 
 The outer tar and its compressed members have separate formats and failure modes. Keep archive member names literal, check errors through pipelines, and distinguish empty, excluded and absent payloads. Mail backup selects real account directories. Home and mail payload operations use the hosting identity inside verified directories. Preserve the secondary mail disk layout, spaces and literal punctuation in filenames. Do not copy real archives or extracted account data into fixtures.
 
+When GNU tar exits with status `1` while creating a web, mailbox or home-entry archive, its warning stays visible and the account backup continues. Files modified during the read can differ from their live versions. Directory verification failures, fatal tar errors and compression failures still abort the backup.
+
 ## Restore order and checks
 
 `v-restore-user USER BACKUP [WEB] [DNS] [MAIL] [DB] [CRON] [UDIR] [NOTIFY]` can create a missing account or work with an existing one. Inspect selectors for each subsystem. For example, web and mail support an empty value or `*` for all, `no` to skip or a comma-separated selection. Keep positions when selecting later components.

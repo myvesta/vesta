@@ -88,6 +88,19 @@ prepare_mail_storage_directory() (
         chmod "$mode" -- . && chown -h -- "$user:mail" .
 )
 
+# GNU tar can finish creating an archive with status 1 when a file changes.
+# Handle that status inside sudo so a sudo failure still reaches the caller.
+create_backup_tar_as_user() {
+    sudo -u "$user" -- bash -c '
+        status=0
+        tar "$@" || status=$?
+        if (( status == 1 )); then
+            exit 0
+        fi
+        exit "$status"
+    ' bash "$@"
+}
+
 # Archive the contents under the mailbox name without following nested links.
 archive_linked_mail_account() (
     local domain=$1 account=$2 prefix=$2
@@ -95,7 +108,7 @@ archive_linked_mail_account() (
     prefix=${prefix//\\/\\\\}
     prefix=${prefix//&/\\&}
     prefix=${prefix//#/\\#}
-    sudo -u "$user" -- tar --no-unquote --transform="flags=rh;s#^\\.#$prefix#" -cpf - -- .
+    create_backup_tar_as_user --no-unquote --transform="flags=rh;s#^\\.#$prefix#" -cpf - -- .
 )
 
 restore_mail_accounts() (

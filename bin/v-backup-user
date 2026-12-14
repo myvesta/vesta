@@ -281,7 +281,7 @@ if [ ! -z "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
             (
                 enter_web_directory "$web_dir" || exit 1
                 set -o pipefail
-                sudo -u "$user" -- tar --anchored -cpf - "${fargs[@]}" \
+                create_backup_tar_as_user --anchored -cpf - "${fargs[@]}" \
                     --exclude={'./','../'} . | gzip "-$BACKUP_GZIP" > "$tmpdir/web/$domain/domain_data.tar.gz"
             ) || {
                 rm -rf -- "$tmpdir"
@@ -421,13 +421,13 @@ if [ ! -z "$MAIL_SYSTEM" ] && [ "$MAIL" != '*' ]; then
                 if [[ -n "$EMPTY" ]]; then
                     tar -cf - -T /dev/null | gzip > "$archive"
                 elif (( ${#linked_accounts[@]} == 0 )); then
-                    sudo -u "$user" -- tar --no-unquote -cpf - -- "${accounts[@]}" | \
+                    create_backup_tar_as_user --no-unquote -cpf - -- "${accounts[@]}" | \
                         gzip "-$BACKUP_GZIP" > "$archive"
                 else
                     parts_dir=$(mktemp -d -- "$tmpdir/mail/$domain/.accounts.XXXXXX") || exit 1
                     trap 'rm -rf -- "$parts_dir"' EXIT
                     if (( ${#accounts[@]} > 0 )); then
-                        sudo -u "$user" -- tar --no-unquote -cpf - -- "${accounts[@]}" > "$parts_dir/accounts.tar" || exit 1
+                        create_backup_tar_as_user --no-unquote -cpf - -- "${accounts[@]}" > "$parts_dir/accounts.tar" || exit 1
                     else
                         tar -cf "$parts_dir/accounts.tar" -T /dev/null || exit 1
                     fi
@@ -610,7 +610,7 @@ if [ "$USER" != '*' ]; then
 
             (
                 set -o pipefail
-                sudo -u "$user" -- tar --anchored --no-unquote -cpf - "${fargs[@]}" -- "$udir" | \
+                create_backup_tar_as_user --anchored --no-unquote -cpf - "${fargs[@]}" -- "$udir" | \
                     gzip "-$BACKUP_GZIP" > "$tmpdir/user_dir/$udir.tar.gz"
             ) || {
                 rm -rf -- "$tmpdir"
