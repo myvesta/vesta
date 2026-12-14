@@ -1,4 +1,4 @@
-Version 0.9.9-0-23 - 0.9.9-0-26 [2026-12-13]
+Version 0.9.9-0-23 - 0.9.9-0-27 [2026-12-14]
 ==================================================
 * Security improvement: Swapping 'eval' with 'parse_config_variables' function
 * Security fix for PHP-FPM socket permissions (reported by: Tadas Ž. - https://github.com/ootada )
