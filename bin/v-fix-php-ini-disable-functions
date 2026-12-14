@@ -1,43 +1,16 @@
 #!/bin/bash
+# info: Update PHP disabled-function settings
+# options: NONE
 
-whoami=$(whoami)
-if [ "$whoami" != "root" ]; then
-    echo "You must be root to execute this script"
-    exit 1;
+source /usr/local/vesta/func/change_ini.sh || exit 1
+
+disable_putenv=""
+if [ -f "/etc/php/disable_putenv.conf" ]; then
+    disable_putenv=",putenv"
 fi
 
-if [ -f "/tmp/patched" ]; then rm /tmp/patched; fi;
+NOTFOUNDVAL="exec,system,passthru,shell_exec,proc_open,popen$disable_putenv"
+LINEBEGINSWITH="disable_functions ="
+NEWVAL="disable_functions = pcntl_alarm,pcntl_fork,pcntl_waitpid,pcntl_wait,pcntl_wifexited,pcntl_wifstopped,pcntl_wifsignaled,pcntl_wifcontinued,pcntl_wexitstatus,pcntl_wtermsig,pcntl_wstopsig,pcntl_signal,pcntl_signal_get_handler,pcntl_signal_dispatch,pcntl_get_last_error,pcntl_strerror,pcntl_sigprocmask,pcntl_sigwaitinfo,pcntl_sigtimedwait,pcntl_exec,pcntl_getpriority,pcntl_setpriority,pcntl_async_signals,pcntl_unshare,exec,system,passthru,shell_exec,proc_open,popen$disable_putenv"
 
-echo "=== Fixing php.ini files to have the correct disable_functions line"
-
-disable_putenv=0;
-if [ -f "/etc/php/disable_putenv.conf" ]; then disable_putenv=1; fi;
-
-export NOTFOUNDVAL="exec,system,passthru,shell_exec,proc_open,popen"
-export LINEBEGINSWITH="disable_functions ="
-export NEWVAL="disable_functions = pcntl_alarm,pcntl_fork,pcntl_waitpid,pcntl_wait,pcntl_wifexited,pcntl_wifstopped,pcntl_wifsignaled,pcntl_wifcontinued,pcntl_wexitstatus,pcntl_wtermsig,pcntl_wstopsig,pcntl_signal,pcntl_signal_get_handler,pcntl_signal_dispatch,pcntl_get_last_error,pcntl_strerror,pcntl_sigprocmask,pcntl_sigwaitinfo,pcntl_sigtimedwait,pcntl_exec,pcntl_getpriority,pcntl_setpriority,pcntl_async_signals,pcntl_unshare,exec,system,passthru,shell_exec,proc_open,popen"
-
-if [ $disable_putenv -eq 1 ]; then
-    NEWVAL="$NEWVAL,putenv"
-    NOTFOUNDVAL="$NOTFOUNDVAL,putenv"
-fi
-
-find /etc/php/*/fpm/ -type f -name "php.ini" -exec grep -L "$NOTFOUNDVAL" {} \; | xargs sh -c 'found=0; for arg do if [ ! -f "$arg.disable_patching" ]; then if [ $found -eq 0 ]; then echo "== Fixing existing lines"; found=1; touch /tmp/patched; fi; echo "= Patching $arg"; sed -i "s|^$LINEBEGINSWITH.*|$NEWVAL|g" $arg; fi; done' _
-
-export NOTFOUNDVAL2="^$LINEBEGINSWITH"
-export REMOVELINETHATCONTAINS=$LINEBEGINSWITH
-
-find /etc/php/*/fpm/ -type f -name "php.ini" -exec grep -L "$NOTFOUNDVAL2" {} \; | xargs sh -c 'found=0; for arg do if [ ! -f "$arg.disable_patching" ]; then if [ $found -eq 0 ]; then echo "== Adding missing lines"; found=1; touch /tmp/patched; fi; echo "= Patching $arg"; sed -i "s|.*$REMOVELINETHATCONTAINS.*||g" $arg; echo "$NEWVAL" >> $arg; fi; done' _
-
-if [ -f "/tmp/patched" ]; then
-    rm /tmp/patched
-
-    echo "== Restarting all PHP-FPM services"
-    systemctl --full --type service --all | grep "php...-fpm" | sed 's#●##g' | awk '{print $1}' | xargs systemctl restart
-
-    echo "=== Everything done."
-else
-    echo "=== Everything is already correct."
-fi
-
-exit 0;
+change_php_ini "$NOTFOUNDVAL" "$LINEBEGINSWITH" "$NEWVAL" "=== Fixing php.ini files to have the correct disable_functions line"

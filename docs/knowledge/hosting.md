@@ -26,6 +26,10 @@ When switching versions, check cleanup of obsolete pools, the last pool in a ver
 
 For shared FPM policy, inspect [installer defaults](../../install/vst-install-debian.sh), [Multi-PHP installation](../../src/deb/for-download/tools/multi-php-install.sh), [downloadable hooks](../../src/deb/for-download/tools/apache-fpm-tpl/) and [the migration](../../upd/harden_php_fpm.sh). The migration covers socket permissions and FPM settings including OPcache permission and root checks, API restriction and `apc.enabled`. Check later `conf.d` settings and effective FPM configuration separately from CLI PHP.
 
+The Multi-PHP installer runs [v-fix-php-ini-disable-functions](../../bin/v-fix-php-ini-disable-functions) as root with no arguments. The command adds `putenv` to the required list when `/etc/php/disable_putenv.conf` exists.
+
+To apply another shared FPM setting, source [change_ini.sh](../../func/change_ini.sh) and call `change_php_ini "$NOTFOUNDVAL" "$LINEBEGINSWITH" "$NEWVAL" "$message"`. Pass a literal marker for an acceptable value, the literal prefix at the start of a directive line, the full replacement line and a status message. The helper searches `/etc/php/*/fpm/` recursively for `php.ini` and skips files with a `php.ini.disable_patching` sibling. If a directive starts with the prefix and the file contains the marker, the helper keeps the existing value. Otherwise it replaces the matching lines or appends the directive when the prefix is missing. It restarts the loaded PHP-FPM services after a successful edit.
+
 ## TLS, URLs and aliases
 
 - [v-add-web-domain-ssl](../../bin/v-add-web-domain-ssl) accepts a certificate directory. Rebuild copies material from `$USER_DATA/ssl/` to `/home/<user>/conf/web/ssl.<domain>.{crt,key,pem}` and optional CA files. Check both web and proxy outputs, the served certificate and the selected document root.

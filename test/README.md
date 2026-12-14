@@ -20,6 +20,8 @@ Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check dire
 
 Run `bash test/test-after-concrete-fixes/proxy-extensions.sh` to check proxy extension validation and HTTP and HTTPS template rendering in an isolated fixture.
 
+Run `bash test/test-after-concrete-fixes/php-ini-disable-functions.sh` to check PHP-FPM INI edits, the `putenv` marker, skipped files and restart behavior with fixture configurations and a stubbed `systemctl`.
+
 Run `bash test/test-after-concrete-fixes/web-domain-input.sh` to check valid web domain creation and listing, disk accounting under a secondary home configured in `vesta.conf`, and rejection of control characters before records or web server configuration change.
 
 Run `bash test/test-after-concrete-fixes/wordpress-install-directory.sh` to verify that the WordPress installer rejects redirected document roots before setup and clears only the intended entries in an isolated fixture.

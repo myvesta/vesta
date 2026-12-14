@@ -63,7 +63,6 @@ const overrides = {
     'edit-php-ini': ['NONE', 'Interactively edit a PHP configuration and restart its FPM service'],
     'ensure-poold-folders-not-empty': ['NONE'],
     'file-replace-string': ['FIND REPLACE FILE', 'Replace literal text in a file'],
-    'fix-php-ini-disable-functions': ['NONE', 'Update PHP disabled-function settings'],
     'fix-user-permissions': ['USER', 'Repair ownership and permissions for a hosting account'],
     'fix-website-permissions-for-all-websites': ['NONE'],
     'fix-website-permissions-for-all-websites-only-php': ['NONE', 'Repair PHP and .env permissions across sites'],
