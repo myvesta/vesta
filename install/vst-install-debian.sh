@@ -2240,6 +2240,7 @@ secretquery=''
 if [ ! -z "$secret_url" ]; then
     echo "=== Set secret URL: $secret_url"
     echo "<?php \$login_url='$secret_url';" > /usr/local/vesta/web/inc/login_url.php
+    chown admin:admin /usr/local/vesta/web/inc/login_url.php
     chmod 0600 /usr/local/vesta/web/inc/login_url.php
     secretquery="?$secret_url"
 fi

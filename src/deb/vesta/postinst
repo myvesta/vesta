@@ -38,6 +38,7 @@ fi
 
 # Fix login_url.php permissions
 if [ -f "/usr/local/vesta/web/inc/login_url.php" ]; then
+    chown admin:admin /usr/local/vesta/web/inc/login_url.php
     chmod 0600 /usr/local/vesta/web/inc/login_url.php
 fi
 
