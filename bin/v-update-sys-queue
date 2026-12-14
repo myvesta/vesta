@@ -38,13 +38,34 @@ check_args '1' "$#" 'QUEUE'
 #                       Action                             #
 #----------------------------------------------------------#
 
-b_task=$(ps auxf |grep -v "grep" |grep "$VESTA/bin/v-update-sys-queue backup")
-b_task=$(echo "$b_task" |grep -v sudo |wc -l)
+claim_backup_queue_task() {
+    local queue_file=$1 running_prefix=$2 task
+    IFS= read -r task < "$queue_file" || [ -n "$task" ] || return 0
+
+    # The prefix distinguishes the running entry from an identical task added later.
+    if [[ "$task" != "$running_prefix"* ]]; then
+        sed -i "1s/^/$running_prefix/" "$queue_file" || return
+        task=$running_prefix$task
+    fi
+    printf '%s\n' "$task"
+}
+
+process_backup_queue() (
+    local queue_file="$VESTA/data/queue/backup.pipe"
+    local running_prefix=': vesta-queue-running; '
+    local task
+
+    flock -n 8 || exit 0
+    while [ -s "$queue_file" ]; do
+        task=$(with_backup_queue_lock claim_backup_queue_task "$queue_file" "$running_prefix") || exit $?
+        [ -n "$task" ] || break
+        VESTA_BACKUP_QUEUE_WORKER=1 bash -c "${task#"$running_prefix"}" </dev/null >/dev/null 2>&1 8>&- || :
+        with_backup_queue_lock sed -i "1{/^$running_prefix/d;}" "$queue_file" || exit $?
+    done
+) 8>>"$VESTA/data/queue/backup.pipe.worker.lock"
+
 d_task=$(ps auxf |grep -v "grep" |grep "$VESTA/bin/v-update-sys-queue dns")
 d_task=$(echo "$d_task" |grep -v sudo |wc -l)
-if [ "$b_task" -gt 2 ] && [ "$queue" = "backup" ]; then
-    exit
-fi
 if [ "$d_task" -gt 2 ] && [ "$queue" = "dns-cluster" ]; then
     exit
 fi
@@ -53,7 +74,7 @@ fi
 case $queue in
     restart)        bash $VESTA/data/queue/$queue.pipe > /dev/null 2>&1;;
     webstats)       bash $VESTA/data/queue/$queue.pipe > /dev/null 2>&1 ;;
-    backup)         bash $VESTA/data/queue/$queue.pipe > /dev/null 2>&1 ;;
+    backup)         process_backup_queue; exit $? ;;
     disk)           bash $VESTA/data/queue/$queue.pipe > /dev/null 2>&1;;
     traffic)        bash $VESTA/data/queue/$queue.pipe > /dev/null 2>&1;;
     dns-cluster)    bash $VESTA/data/queue/$queue.pipe > /dev/null 2>&1 ;;

@@ -15,9 +15,11 @@
 
 The default local directory is `/backup`. Check `BACKUP`, `OVERRIDE_BACKUP_PATH`, storage target, package retention (`BACKUPS`), exclusions, disk and load checks, and any allowed time window. A queued job, a registered backup and an available archive are three separate facts. The scripts have local and remote storage branches. The test suite expects a local archive.
 
+The `backup.pipe` queue stores one Bash command per line. [v-update-sys-queue backup](../../bin/v-update-sys-queue) runs one job at a time and removes its entry as soon as the command returns, regardless of exit status. Check `log/backup.log` or `log/restore.log` for the outcome. Queue changes use a shared file lock, and the worker marks the current entry so it can distinguish it from an identical job added later. If the worker is interrupted before removing the entry, a later run can resume it.
+
 ## Read the archive as a set of containers
 
-[v-backup-user](../../bin/v-backup-user) creates a staging tree, assembles a timestamped `<user>.YYYY-MM-DD_HH-MM-SS.tar`, handles configured storage, registers a row in `backup.conf`, updates counts and handles queue cleanup. It selects files explicitly. Adding an account file does not automatically include it.
+[v-backup-user](../../bin/v-backup-user) creates a staging tree, assembles a timestamped `<user>.YYYY-MM-DD_HH-MM-SS.tar`, handles configured storage, registers a row in `backup.conf` and updates counts. It selects files explicitly. Adding an account file does not automatically include it.
 
 | Typical member or subtree | Purpose |
 | --- | --- |

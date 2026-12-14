@@ -232,6 +232,26 @@ is_backup_scheduled() {
     fi
 }
 
+# Serialize changes to backup.pipe even when a writer replaces the file.
+with_backup_queue_lock() (
+    flock -x 9 || exit
+    "$@"
+) 9>>"$VESTA/data/queue/backup.pipe.lock"
+
+# Check for duplicates and append while the queue lock is held.
+append_backup_queue_task() {
+    is_backup_scheduled "$1"
+    printf '%s\n' "$2" >> "$VESTA/data/queue/backup.pipe"
+}
+
+# Direct backup and restore invocations still clean up their pending tasks.
+remove_backup_queue_task() {
+    if [ "${VESTA_BACKUP_QUEUE_WORKER:-}" = 1 ]; then
+        return 0
+    fi
+    with_backup_queue_lock sed -i "$1" "$VESTA/data/queue/backup.pipe"
+}
+
 # Check if object is new
 is_object_new() {
     if [ $2 = 'USER' ]; then

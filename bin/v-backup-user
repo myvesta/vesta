@@ -671,7 +671,7 @@ local_backup(){
         if [ "$disk_usage" -ge "$BACKUP_DISK_LIMIT" ]; then
             rm -rf $tmpdir
             rm -f $BACKUP/$user.log
-            sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+            remove_backup_queue_task "/ $user /d"
             echo "Not enough disk space" |$SENDMAIL -s "$subj" $email $notify
             check_result "$E_DISK" "Not enough dsk space"
         fi
@@ -709,7 +709,7 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_NOTEXIST" "$error"
     fi
 
@@ -727,7 +727,7 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_PARSING" "$error"
     fi
 
@@ -742,7 +742,7 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_CONNECT" "$error"
     fi
 
@@ -760,7 +760,7 @@ ftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_FTP" "$error"
     fi
 
@@ -890,7 +890,7 @@ sftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_NOTEXIST" "$error"
     fi
 
@@ -908,7 +908,7 @@ sftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$E_PARSING" "$error"
     fi
 
@@ -933,7 +933,7 @@ sftp_backup() {
         rm -rf $tmpdir
         rm -f $BACKUP/$user.log
         echo "$error" |$SENDMAIL -s "$subj" $email $notify
-        sed -i "/ $user /d" $VESTA/data/queue/backup.pipe
+        remove_backup_queue_task "/ $user /d"
         check_result "$rc" "$error"
     fi
 
@@ -1103,7 +1103,7 @@ mv -f $USER_DATA/backup.conf_ $USER_DATA/backup.conf
 chmod 660 $USER_DATA/backup.conf
 
 # Deleting task from queue
-sed -i "/v-backup-user $user /d" $VESTA/data/queue/backup.pipe
+remove_backup_queue_task "/v-backup-user $user /d"
 
 U_BACKUPS=$(grep BACKUP $USER_DATA/backup.conf |wc -l)
 update_user_value "$user" '$U_BACKUPS' "$U_BACKUPS"
