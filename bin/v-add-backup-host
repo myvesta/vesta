@@ -99,8 +99,9 @@ if [ "$type" != 'local' ];then
         which expect >/dev/null 2>&1
         check_result $? "expect command not found"  $E_NOTEXIST
     fi
-    host "$host" >/dev/null 2>&1
-    check_result $? "host connection failed" "$E_CONNECT"
+    # Resolve the name the way ftp and sftp do. An IP address needs no DNS record.
+    getent ahosts "$host" >/dev/null 2>&1
+    check_result $? "can't resolve backup host $host" "$E_CONNECT"
 fi
 
 

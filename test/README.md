@@ -12,6 +12,8 @@ bash test/test-after-concrete-fixes/dns-config-variables.sh
 
 Run `bash test/test-after-concrete-fixes/database-password-input.sh` to check that database creation, password changes and database user changes reject unsupported password characters before invoking the SQL client or writing panel records. The fixture also checks accepted passwords and an omitted password on user changes.
 
+Run `bash test/test-after-concrete-fixes/backup-host-lookup.sh` to check that a remote backup host is accepted by IP address and by a name from the system resolver without a DNS record, and that an unknown name is rejected before the FTP client runs. The fixture stubs the FTP client and the `host` lookup tool.
+
 Run `bash test/test-after-concrete-fixes/backup-tar-status.sh` to check that changing files in web, home and mailbox archives leave readable backups, and that fatal tar, gzip and sudo failures still abort. The fixture covers both local and linked mailboxes.
 
 Run `bash test/test-after-concrete-fixes/domain-owner.sh` to check domain ownership scopes in an isolated fixture with a stubbed web owner lookup.
