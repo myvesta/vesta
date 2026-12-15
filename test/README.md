@@ -18,6 +18,8 @@ Run `bash test/test-after-concrete-fixes/domain-owner.sh` to check domain owners
 
 Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check direct links under a secondary home configured in `vesta.conf` at the mail, domain and mailbox levels, rejection of mismatched and indirect targets, and archive round trips for linked mailboxes in an isolated fixture.
 
+Run `test/test-after-concrete-fixes/fail2ban-exim-log.sh` as root in a disposable Debian 12 or 13 container with `fail2ban` and `exim4-daemon-light` installed, e.g. `docker run --rm -v "$PWD":/src:ro debian:13 bash -c 'apt-get update && apt-get install -y fail2ban exim4-daemon-light && bash /src/test/test-after-concrete-fixes/fail2ban-exim-log.sh'`. The test installs the release's jail configuration and checks that `fail2ban-client -t` fails without `/var/log/exim4/mainlog`. It checks that a drop-in from the first version of the fix is replaced. It then runs the `ExecStartPre` command from the drop-in and checks that the log is created by `Debian-exim`, not by root, with the right owner and mode, that `fail2ban-client -t` passes, that an existing log is unchanged and that nothing is created without exim, `setpriv` or the `adm` group.
+
 Run `bash test/test-after-concrete-fixes/proxy-extensions.sh` to check proxy extension validation and HTTP and HTTPS template rendering in an isolated fixture.
 
 Run `bash test/test-after-concrete-fixes/php-ini-disable-functions.sh` to check PHP-FPM INI edits, the `putenv` marker, skipped files and restart behavior with fixture configurations and a stubbed `systemctl`.

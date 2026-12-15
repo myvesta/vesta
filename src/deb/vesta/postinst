@@ -205,6 +205,9 @@ if [ $spamassassin_modified -eq 1 ]; then
     fi
 fi
 
+# Create the exim log before Fail2Ban starts
+bash /usr/local/vesta/upd/fix_fail2ban_exim_log.sh
+
 # Adding ProFTPD to Fail2Ban
 if [ -f "/etc/fail2ban/jail.local" ] && [ -f "/etc/proftpd/proftpd.conf" ]; then
     if ! grep -q 'proftpd' /etc/fail2ban/jail.local; then
