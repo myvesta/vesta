@@ -9,7 +9,7 @@ VESTA=$(realpath -- "$fixture")
 export VESTA REAL_TAR REAL_GZIP
 REAL_TAR=$(command -v tar)
 REAL_GZIP=$(command -v gzip)
-export PATH="$VESTA/bin:$PATH" ALLOW_BACKUP_ANYTIME=1 NOW=1
+export PATH="$VESTA/bin:$PATH" LC_ALL=C ALLOW_BACKUP_ANYTIME=1 NOW=1
 
 domain=site.example.test
 data="$VESTA/data/users/fixture"
@@ -47,18 +47,22 @@ for dir in "$home/web/$domain/public_html" "$home/files" "$mail/local" "$linked"
     printf 'fixture payload\n' > "$dir/marker"
 done
 
-# Write real archives and inject a reproducible status at the live tar calls.
+# Write real archives and inject missing inputs or a status at the payload tar calls.
 cat > "$VESTA/bin/tar" <<'EOF'
 #!/usr/bin/env bash
-"$REAL_TAR" "$@" || exit "$?"
+args=("$@")
+if [[ $1 == --ignore-failed-read ]]; then shift; fi
 case "$1" in
     --anchored|--no-unquote)
+        if [[ ${TAR_MISSING_MEMBER:-0} == 1 ]]; then args+=(missing-fixture); fi
+        "$REAL_TAR" "${args[@]}" || exit "$?"
         case "$TAR_STATUS" in
             1) echo 'tar: fixture: file changed as we read it' >&2 ;;
-            2) echo 'tar: fixture: Cannot read' >&2 ;;
+            2) echo 'tar: fixture: Write error' >&2 ;;
         esac
         exit "$TAR_STATUS"
         ;;
+    *) exec "$REAL_TAR" "${args[@]}" ;;
 esac
 EOF
 cat > "$VESTA/bin/gzip" <<'EOF'
@@ -107,6 +111,15 @@ ln -s -- "$linked" "$mail/linked"
 run_backup 'changing files in a mix of local and linked mailboxes' 0 1 0 0
 test "$(grep -cF 'file changed as we read it' "$VESTA/output")" -eq 4
 archive=$(find "$VESTA/backup" -name 'fixture.*.tar')
+check_payload "$archive" "./mail/$domain/accounts.tar.gz" local/marker
+check_payload "$archive" "./mail/$domain/accounts.tar.gz" linked/marker
+
+TAR_MISSING_MEMBER=1 run_backup 'missing web, home, local and linked mailbox entries' 0 0 0 0
+test "$(grep -cF 'missing-fixture: Warning:' "$VESTA/output")" -eq 4
+archive=$(find "$VESTA/backup" -name 'fixture.*.tar')
+grep -Fq "BACKUP='$(basename -- "$archive")'" "$data/backup.conf"
+check_payload "$archive" "./web/$domain/domain_data.tar.gz" ./public_html/marker
+check_payload "$archive" ./user_dir/files.tar.gz files/marker
 check_payload "$archive" "./mail/$domain/accounts.tar.gz" local/marker
 check_payload "$archive" "./mail/$domain/accounts.tar.gz" linked/marker
 

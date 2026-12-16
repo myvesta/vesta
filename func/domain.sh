@@ -88,12 +88,13 @@ prepare_mail_storage_directory() (
         chmod "$mode" -- . && chown -h -- "$user:mail" .
 )
 
-# GNU tar can finish creating an archive with status 1 when a file changes.
+# Keep GNU tar's read warnings visible while archiving the readable files.
+# GNU tar can also finish creating an archive with status 1 when a file changes.
 # Handle that status inside sudo so a sudo failure still reaches the caller.
 create_backup_tar_as_user() {
     sudo -u "$user" -- bash -c '
         status=0
-        tar "$@" || status=$?
+        tar --ignore-failed-read "$@" || status=$?
         if (( status == 1 )); then
             exit 0
         fi
