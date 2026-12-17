@@ -1,5 +1,5 @@
 # Created by myVesta installer
-Defaults:admin env_keep="VESTA=/usr/local/vesta"
+Defaults env_keep="VESTA"
 Defaults:admin !requiretty
 Defaults:root !requiretty
 
