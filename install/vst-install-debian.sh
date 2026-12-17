@@ -1822,6 +1822,8 @@ maxretry = 10
 EOF
     fi
 
+    bash $VESTA/upd/fix_fail2ban_exim_log.sh
+
     #update-rc.d fail2ban defaults
     currentservice='fail2ban'
     ensure_startup $currentservice
