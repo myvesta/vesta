@@ -18,7 +18,7 @@
         AllowOverride All
         SSLRequireSSL
         Options +Includes -Indexes -FollowSymLinks +SymLinksIfOwnerMatch
-	</Directory>
+    </Directory>
     SSLEngine on
     SSLVerifyClient none
     SSLCertificateFile %ssl_crt%
@@ -26,11 +26,10 @@
     %ssl_ca_str%SSLCertificateChainFile %ssl_ca%
 
     <FilesMatch \.php$>
-        SetHandler "proxy:unix:/run/php/php8.2-fpm-%domain%.sock|fcgi://localhost/"
+        SetHandler "proxy:unix:/run/php/php8.4-fpm-%domain%.sock|fcgi://localhost/"
     </FilesMatch>
     SetEnvIf Authorization .+ HTTP_AUTHORIZATION=$0
 
     IncludeOptional %home%/%user%/conf/web/s%web_system%.%domain%.conf*
 
 </VirtualHost>
-

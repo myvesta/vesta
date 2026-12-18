@@ -864,6 +864,48 @@ is_mail_domain_new() {
     fi
 }
 
+# Select the destination's format before creating storage or clearing a domain.
+get_mail_account_release() {
+    mail_account_release=$("$BIN/v-get-debian-version") &&
+        [[ $mail_account_release =~ ^[0-9]+$ ]]
+}
+
+# Append both records on creation/rebuild. An update on Debian 13+ also
+# repairs an old or missing accounts row, e.g. after a suspended rebuild.
+write_mail_account_records() {
+    local operation=$1 hash=$2 quota=$3
+    local directory="$HOMEDIR/$user/conf/mail/$domain" home="$HOMEDIR/$user"
+    local extra='' account_pattern=${account//./[.]}
+    if [[ -z $quota || $quota == unlimited ]]; then
+        quota=0
+    fi
+    if (( mail_account_release >= 13 )); then
+        [[ -n $domain_idn ]] || return 1
+        home+="/mail/$domain_idn/$account"
+        extra=":userdb_quota_storage_size=${quota}M"
+    fi
+
+    local account_row="$account:$account:$user:mail:$home"
+    if [[ $operation == update ]]; then
+        sed -i "/^$account_pattern:/d" "$directory/passwd" || return 1
+    fi
+    printf '%s\n' "$account:$hash:$user:mail::$home:$quota$extra" >> "$directory/passwd" || return 1
+    if [[ $operation == update ]]; then
+        if (( mail_account_release < 13 )) || grep -Fxq -- "$account_row" "$directory/accounts"; then
+            return 0
+        fi
+        sed -i "/^$account_pattern:/d" "$directory/accounts" || return 1
+    fi
+    printf '%s\n' "$account_row" >> "$directory/accounts"
+}
+
+update_mail_account_records() {
+    local mail_account_release
+    get_mail_account_release || check_result "$E_PARSING" "Cannot determine Debian version"
+    write_mail_account_records update "$1" "$2" ||
+        check_result "$E_DISK" "Cannot write mail records for $account@$domain"
+}
+
 # Checking mail account existance
 is_mail_new() {
     check_acc=$(grep "ACCOUNT='$1'" $USER_DATA/mail/$domain.conf)

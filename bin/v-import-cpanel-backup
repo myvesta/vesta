@@ -264,9 +264,17 @@ rm -f sk_sds2 sk_sds
 ##################
 # mail
 
-time_n_date=$(date +'%T %F')
-time=$(echo "$time_n_date" |cut -f 1 -d \ )
-date=$(echo "$time_n_date" |cut -f 2 -d \ )
+# Preserve the paths and quota fields written by v-add-mail-account.
+restore_cpanel_mail_hash() {
+    local user=$1 domain=$2 account=${3,,} shadow=$4
+    local pattern=${account//./[.]} pass escaped
+    pass=$(awk -F: -v name="$3" '$1 == name {print $2; exit}' "$shadow") || return 1
+    escaped=$(printf '%s\n' "{SHA512-CRYPT}$pass" | sed 's/[\\/&]/\\&/g') || return 1
+    sed -i -f - "$HOMEDIR/$user/conf/mail/$domain/passwd" \
+        <<< "s/^$pattern:[^:]*:/$account:$escaped:/" || return 1
+    sed -i -f - "$VESTA/data/users/$user/mail/$domain.conf" \
+        <<< "/^ACCOUNT='$pattern' /s/ MD5='[^']*'/ MD5='$escaped'/"
+}
 
 tput setaf 2
 echo "Start Restoring Mails"
@@ -282,19 +290,14 @@ if [[ "$sk_maild" != "cur" && "$sk_maild" != "new" && "$sk_maild" != "tmp"  ]]; 
         do
             echo "Create and restore mail account: $sk_mail_account@$sk_maild"
             sk_mail_pass1=$(generate_password)        
-            /usr/local/vesta/bin/v-add-mail-account $sk_cp_user $sk_maild $sk_mail_account $sk_mail_pass1
+            /usr/local/vesta/bin/v-add-mail-account "$sk_cp_user" "$sk_maild" "$sk_mail_account" "$sk_mail_pass1" || exit $?
             mv ${sk_maild}/${sk_mail_account} /home/${sk_cp_user}/mail/${sk_maild}
             chown ${sk_cp_user}:mail -R /home/${sk_cp_user}/mail/${sk_maild}
             find /home/${sk_cp_user}/mail/${sk_maild} -type f -name 'dovecot*' -delete
             if [ -f "${sk_importer_in}/homedir/etc/${sk_maild}/shadow" ]; then
                 echo "Set password for ${sk_mail_account}@${sk_maild}"
-                pass=$(grep "^${sk_mail_account}:" ${sk_importer_in}/homedir/etc/${sk_maild}/shadow | awk -F  ":" '{print $2}')
-                newline="${sk_mail_account}:{SHA512-CRYPT}$pass:${sk_cp_user}:mail::/home/${sk_cp_user}:0"
-                newline2="ACCOUNT='${sk_mail_account}' ALIAS='' AUTOREPLY='no' FWD='' FWD_ONLY='' MD5='{SHA512-CRYPT}$pass' QUOTA='unlimited' U_DISK='0' SUSPENDED='no' TIME='$time' DATE='$date'"
-                escaped=$(printf '%s\n' "$newline" | sed -e 's/[\/&]/\\&/g')
-                escaped2=$(printf '%s\n' "$newline2" | sed -e 's/[\/&]/\\&/g')
-                sed -i "s/^${sk_mail_account}:.*/$escaped/g" /home/${sk_cp_user}/conf/mail/${sk_maild}/passwd
-                sed -i "s/^ACCOUNT='${sk_mail_account}.*/$escaped2/g" /usr/local/vesta/data/users/${sk_cp_user}/mail/${sk_maild}.conf
+                restore_cpanel_mail_hash "$sk_cp_user" "$sk_maild" "$sk_mail_account" \
+                    "$sk_importer_in/homedir/etc/$sk_maild/shadow" || exit $?
             else
                 echo "${sk_mail_account}@${sk_maild} | $sk_mail_pass1"    >> /root/sk_mail_password_${sk_cp_user}-${sk_cod}
             fi

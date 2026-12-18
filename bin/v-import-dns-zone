@@ -3,8 +3,8 @@
 # options: DOMAIN PATH_TO_BIND_FILE YES/NO(dry run)
 #
 # Example:
-# v-import-dns-zone mycity-hosting.rs /root/mycity-hosting.rs.db YES - Dry run
-# v-import-dns-zone mycity-hosting.rs /root/mycity-hosting.rs.db NO - Apply changes
+# v-import-dns-zone site.example.test /root/site.example.test.db YES - Dry run
+# v-import-dns-zone site.example.test /root/site.example.test.db NO - Apply changes
 
 #----------------------------------------------------------#
 #                    Variable&Function                     #

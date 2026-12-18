@@ -1,4 +1,4 @@
-MAILTO=admin@deb12.localhost.dev
+MAILTO=admin@deb13.localhost.dev
 CONTENT_TYPE="text/plain; charset=utf-8"
 15 02 * * * sudo /usr/local/vesta/bin/v-update-sys-queue disk
 10 00 * * * sudo /usr/local/vesta/bin/v-update-sys-queue traffic
@@ -12,3 +12,5 @@ CONTENT_TYPE="text/plain; charset=utf-8"
 05 03 * * * sudo /usr/local/vesta/bin/v-fix-website-permissions-for-all-websites-only-php
 05 04 * * * sudo /usr/local/vesta/bin/v-df-snapshot-make
 10 04 * * * sudo /usr/local/vesta/bin/v-df-snapshot-logs-cleaner
+50 04 * * * sudo /usr/local/vesta/bin/v-cron-system-fixes
+*/5 * * * * sudo /usr/local/vesta/bin/v-cron-detect-services-state-change 1

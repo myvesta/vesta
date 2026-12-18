@@ -1,5 +1,4 @@
 <?php
-$uname_hostname_arr=posix_uname(); $uname_hostname=$uname_hostname_arr["nodename"]; if ($_SERVER["HTTP_HOST"] != $uname_hostname) exit;
 /**
  * Debian local configuration file
  *

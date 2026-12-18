@@ -12,7 +12,6 @@
 # Argument definition
 user=$1
 domain=$2
-domain_idn=$2
 account=$3
 quota=$4
 
@@ -23,8 +22,8 @@ source /usr/local/vesta/conf/vesta.conf
 
 # Additional argument formatting
 format_domain
+domain_idn=$domain
 format_domain_idn
-# TODO: $domain_idn not used in this script - maybe $domain should be converted to $doman_idn ?
 
 
 #----------------------------------------------------------#
@@ -44,24 +43,13 @@ is_object_unsuspended 'mail' 'DOMAIN' "$domain"
 is_object_valid "mail/$domain" 'ACCOUNT' "$account"
 is_object_unsuspended "mail/$domain" 'ACCOUNT' "$account"
 
-release=$(/usr/local/vesta/bin/v-get-debian-version)
-
 #----------------------------------------------------------#
 #                       Action                             #
 #----------------------------------------------------------#
 
 md5=$(get_object_value "mail/$domain" 'ACCOUNT' "$account" '$MD5')
 if [[ "$MAIL_SYSTEM" =~ exim ]]; then
-    if [ "$quota" = 'unlimited' ]; then
-        quota=0
-    fi
-    sed -i "/^$account:/d" $HOMEDIR/$user/conf/mail/$domain/passwd
-    if [ "$release" -lt '13' ]; then
-        str="$account:$md5:$user:mail::$HOMEDIR/$user:$quota"
-    else
-        str="$account:$md5:$user:mail::$HOMEDIR/$user/mail/$domain/$account:${quota}:userdb_quota_storage_size=${quota}M"
-    fi
-    echo $str >> $HOMEDIR/$user/conf/mail/$domain/passwd
+    update_mail_account_records "$md5" "$quota"
 fi
 
 

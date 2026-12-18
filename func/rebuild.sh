@@ -435,6 +435,8 @@ rebuild_mail_domain_conf() {
 
     # Rebuilding exim config structure
     if [[ "$MAIL_SYSTEM" =~ exim ]]; then
+        local mail_account_release
+        get_mail_account_release || return 1
         prepare_mail_storage_directory 770 existing "$domain_idn" || return 1
         rm -f /etc/$MAIL_SYSTEM/domains/$domain_idn
         mkdir -p $HOMEDIR/$user/conf/mail/$domain
@@ -492,7 +494,7 @@ rebuild_mail_domain_conf() {
     for account in $accounts; do
         (( ++accs))
         dom_diks=$((dom_diks + U_DISK))
-        object=$(grep "ACCOUNT='$account'" $USER_DATA/mail/$domain.conf)
+        object=$(grep -F "ACCOUNT='$account'" "$USER_DATA/mail/$domain.conf")
         FWD_ONLY='no'
         parse_config_variables "$object"
         if [ "$SUSPENDED" = 'yes' ]; then
@@ -500,13 +502,7 @@ rebuild_mail_domain_conf() {
         fi
 
         if [[ "$MAIL_SYSTEM" =~ exim ]]; then
-            if [ "$QUOTA" = 'unlimited' ]; then
-                QUOTA=0
-            fi
-            str="$account:$MD5:$user:mail::$HOMEDIR/$user:$QUOTA"
-            echo $str >> $HOMEDIR/$user/conf/mail/$domain/passwd
-            userstr="$account:$account:$user:mail:$HOMEDIR/$user"
-            echo $userstr >> $HOMEDIR/$user/conf/mail/$domain/accounts
+            write_mail_account_records append "$MD5" "$QUOTA" || return 1
             for malias in ${ALIAS//,/ }; do
                 echo "$malias@$domain_idn:$account@$domain_idn" >> $dom_aliases
             done

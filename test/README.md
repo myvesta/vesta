@@ -18,6 +18,8 @@ Run `bash test/test-after-concrete-fixes/domain-owner.sh` to check domain owners
 
 Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check direct links under a secondary home configured in `vesta.conf` at the mail, domain and mailbox levels, rejection of mismatched and indirect targets, and archive round trips for linked mailboxes in an isolated fixture.
 
+Run `bash test/test-after-concrete-fixes/mail-account-records.sh` to compare exact Exim and Dovecot records on simulated Debian 12 and 13 installations. It covers creation, cPanel hash import, password and quota changes, suspension, reactivation, rebuild, unknown releases and internationalized domain paths.
+
 Run `bash test/test-after-concrete-fixes/proxy-extensions.sh` to check proxy extension validation and HTTP and HTTPS template rendering in an isolated fixture.
 
 Run `bash test/test-after-concrete-fixes/php-ini-disable-functions.sh` to check PHP-FPM INI edits, the `putenv` marker, skipped files and restart behavior with fixture configurations and a stubbed `systemctl`.

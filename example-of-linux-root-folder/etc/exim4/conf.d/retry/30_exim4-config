@@ -10,10 +10,8 @@
 
 # Please note that these rules only limit the frequency of retries, the
 # effective retry-time depends on the frequency of queue-running, too.
-# See QUEUEINTERVAL in /etc/default/exim4.
 
 # Address or Domain    Error       Retries
 # -----------------    -----       -------
 
 *                      *           F,2h,15m; G,16h,1h,1.5; F,4d,6h
-

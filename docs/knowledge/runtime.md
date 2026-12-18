@@ -9,7 +9,7 @@ Use `$VESTA` for the installation, normally `/usr/local/vesta`. In these notes `
 | Repository | Installed meaning |
 | --- | --- |
 | [bin](../../bin/), [func](../../func/), [web](../../web/) | `$VESTA/bin` commands, `$VESTA/func` shared functions, `$VESTA/web` control panel document root |
-| [example-of-linux-root-folder](../../example-of-linux-root-folder/) | Treat this directory as `/` for path lookup. Its `usr/local/vesta/` overlaps the source mapping above |
+| [example-of-linux-root-folder](../../example-of-linux-root-folder/) | Debian 13 reference layout. Treat this directory as `/` for path lookup. Its `usr/local/vesta/` overlaps the source mapping above. See the [Debian 12 to 13 inventory](../diff-deb12-deb13/README.md) for release inputs and generated files |
 | [Sample panel directories](../../example-of-linux-root-folder/usr/local/vesta/) | Runtime `conf/` and `data/` absent from the source root |
 | [Sample home layout](../../example-of-linux-root-folder/home/) | `/home/<user>/web/` and `mail/` contain hosted data. `conf/` contains per-user service configuration. `tmp/` holds working data |
 | [Sample system configuration](../../example-of-linux-root-folder/etc/) | System services read `/etc/` configuration, including references to generated files in home directories |

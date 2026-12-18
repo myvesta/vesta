@@ -47,7 +47,9 @@ is_package_full 'MAIL_ACCOUNTS'
 is_mail_new "$account"
 is_password_valid
 
-release=$(/usr/local/vesta/bin/v-get-debian-version)
+if [[ "$MAIL_SYSTEM" =~ exim ]]; then
+    get_mail_account_release || check_result "$E_PARSING" "Cannot determine Debian version"
+fi
 
 #----------------------------------------------------------#
 #                       Action                             #
@@ -62,18 +64,8 @@ check_result $? "Cannot create mailbox $account@$domain" "$E_FORBIDEN"
 
 # Adding account info into password file
 if [[ "$MAIL_SYSTEM" =~ exim ]]; then
-    if [ "$quota" = 'unlimited' ]; then
-        quota='0'
-    fi
-    if [ "$release" -lt '13' ]; then
-        str="$account:$md5:$user:mail::$HOMEDIR/$user:$quota"
-        userstr="$account:$account:$user:mail:$HOMEDIR/$user"
-    else
-        str="$account:$md5:$user:mail::$HOMEDIR/$user/mail/$domain_idn/$account:${quota}:userdb_quota_storage_size=${quota}M"
-		userstr="$account:$account:$user:mail:$HOMEDIR/$user/mail/$domain_idn/$account"
-    fi
-    echo $str >> $HOMEDIR/$user/conf/mail/$domain/passwd
-    echo $userstr >> $HOMEDIR/$user/conf/mail/$domain/accounts
+    write_mail_account_records append "$md5" "$quota" ||
+        check_result "$E_DISK" "Cannot write mail records for $account@$domain"
 fi
 
 #----------------------------------------------------------#
