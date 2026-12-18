@@ -56,4 +56,23 @@ info:info:test:mail:/home/test/mail/site.example.test/info
 
 [Password changes](../../bin/v-change-mail-account-password), [quota changes](../../bin/v-change-mail-account-quota), [suspend](../../bin/v-suspend-mail-account) and [unsuspend](../../bin/v-unsuspend-mail-account) replace the selected `passwd` row. On Debian 13 and later they also repair a stale or missing `accounts` row. Earlier releases leave `accounts` alone on these updates. Suspension writes `SUSPENDED` in field 2 and keeps the hash in panel metadata for reactivation.
 
-Installing the commands does not convert existing files. Older writers could leave mixed layouts on Debian 13. Check each row's field count, exact path, suspension state and both quota representations. Already matching records need no extra suffix or quota field.
+## Convert existing files after the upgrade
+
+Installing the commands does not convert existing records. Run [the Bash migration](../../upd/convert_mail_accounts_debian13.sh) manually as root. It uses `awk`, GNU coreutils, `flock` and, for internationalized domains, `idn`. The default preview leaves the mail tables untouched. Both modes use a private temporary directory under `/root` for validation.
+
+```sh
+bash /usr/local/vesta/upd/convert_mail_accounts_debian13.sh --dry-run
+```
+
+Use the Debian 13 Exim and Dovecot configurations with the converted files. Keep delivery, authentication and panel mailbox changes paused during the switch. The migration locks out other runs of the same script. It does not stop services or lock out other writers.
+
+```sh
+bash /usr/local/vesta/upd/convert_mail_accounts_debian13.sh --apply
+bash /usr/local/vesta/upd/convert_mail_accounts_debian13.sh --dry-run
+```
+
+`--apply` requires Debian 13. The final preview should report zero pending files and rows. The script scans `/home/*/conf/mail/*/` directly, including suspended domains without Exim links. It converts the existing rows independently, preserving hashes, suspension markers, numeric quotas and order. It also corrects the Unicode mailbox path left by earlier password or quota changes. Empty and already converted files stay untouched. It neither reconstructs missing mailboxes nor changes panel metadata, links or message storage.
+
+Both tables must be present when either exists. Missing files, duplicate accounts within one table, inconsistent quota extensions, unexpected paths or linked tables stop validation before any writes. An error identifies the affected file without printing password fields. Review the reported problem and repeat the preview.
+
+Before replacing any files, the script saves the originals that will change under a private `/root/myvesta-mail-deb13-*/home/<user>/conf/mail/<domain>/` tree. It prints the backup directory. Protect it as password material. Each replacement is atomic and retains the file owner, group and mode. The whole set is not atomic. On a write failure the script attempts to restore completed replacements and reports files requiring manual attention. If interrupted, compare the affected files with the backup before retrying. A manual rollback must use the matching service configuration and preserve file ownership and permissions.

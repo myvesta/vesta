@@ -16,7 +16,7 @@ Paths on the left are relative to [`/usr/local/vesta/install/debian/13/`](../../
 | [`templates/web/apache2/PHP-FPM-84*`](apache.md) | `/usr/local/vesta/data/templates/web/apache2/` and generated vhosts |
 | [`packages/default.pkg`](panel.md) | `/usr/local/vesta/data/packages/default.pkg` for new accounts |
 
-**Mail compatibility requires the [per-domain passwd and accounts formats](mail-accounts.md) as well.** They are generated from user data. Replacing whole configuration directories would risk losing domain links, credentials and local settings.
+**Mail compatibility requires the [per-domain passwd and accounts formats](mail-accounts.md) as well.** The [manual conversion](mail-accounts.md#convert-existing-files-after-the-upgrade) handles existing rows after the Debian 13 upgrade. Replacing whole configuration directories would risk losing domain links, credentials and local settings.
 
 ## Other differences
 

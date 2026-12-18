@@ -20,6 +20,8 @@ Run `bash test/test-after-concrete-fixes/mail-domain-directory.sh` to check dire
 
 Run `bash test/test-after-concrete-fixes/mail-account-records.sh` to compare exact Exim and Dovecot records on simulated Debian 12 and 13 installations. It covers creation, cPanel hash import, password and quota changes, suspension, reactivation, rebuild, unknown releases and internationalized domain paths.
 
+On Debian with `idn` installed, run `bash test/test-after-concrete-fixes/mail-account-migration.sh` to check the Debian 13 converter against temporary tables. The tests cover mixed formats, suspension, IDN paths, backups, repeat runs, malformed input, links and rollback after concurrent edits. Running as root also exercises preservation of a different file owner.
+
 Run `bash test/test-after-concrete-fixes/proxy-extensions.sh` to check proxy extension validation and HTTP and HTTPS template rendering in an isolated fixture.
 
 Run `bash test/test-after-concrete-fixes/php-ini-disable-functions.sh` to check PHP-FPM INI edits, the `putenv` marker, skipped files and restart behavior with fixture configurations and a stubbed `systemctl`.
