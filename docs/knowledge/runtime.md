@@ -2,6 +2,8 @@
 
 [Knowledge index](README.md) · [Service map](services.md) · [Web hosting](hosting.md)
 
+For an existing Bookworm installation, see the [Debian 12 to 13 upgrade walkthrough](../diff-deb12-deb13/deb12-to-13.sh) and [configuration inventory](../diff-deb12-deb13/README.md). The walkthrough requires manual checks between commands.
+
 ## Two roots in one checkout
 
 Use `$VESTA` for the installation, normally `/usr/local/vesta`. In these notes `<user>` and `<domain>` are placeholders. The working tree contains both source and an illustration of a configured system.
