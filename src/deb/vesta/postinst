@@ -19,6 +19,16 @@ if [ ! -e "/usr/local/vesta/data/users/admin" ]; then
     exit 0
 fi
 
+if [ ! -d "/usr/local/vesta/data/upgrades" ]; then
+    mkdir -p /usr/local/vesta/data/upgrades
+fi
+
+VESTA="/usr/local/vesta"
+
+# show changelog after update
+echo "1" > /usr/local/vesta/data/upgrades/show_changelog
+chmod a=rw /usr/local/vesta/data/upgrades/show_changelog
+
 chmod +x /usr/local/vesta/php/sbin/*
 systemctl status vesta > /dev/null 2>&1
 ret=$?
@@ -58,8 +68,7 @@ if [ ! -f "/usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions" ]; th
 fi
 
 # Limit the legacy environment until migration. Never recreate a retired grant.
-if [ "$panel_user" = admin ] && [ -f /etc/sudoers.d/admin ] &&
-    [ ! -f "/usr/local/vesta/data/upgrades/sudoers-admin-env_reset" ]; then
+if [ "$panel_user" = admin ] && [ -f /etc/sudoers.d/admin ] && [ ! -f "/usr/local/vesta/data/upgrades/sudoers-admin-env_reset" ] && [ "$release" -gt 8 ]; then
     echo "== Reset admin sudo environment"
     sed -i 's|^Defaults env_keep="VESTA"$|Defaults:admin env_keep="VESTA=/usr/local/vesta"|' /etc/sudoers.d/admin
     chmod 440 /etc/sudoers.d/admin
@@ -68,16 +77,6 @@ if [ "$panel_user" = admin ] && [ -f /etc/sudoers.d/admin ] &&
 fi
 
 /usr/local/vesta/bin/v-ensure-poold-folders-not-empty
-
-if [ ! -d "/usr/local/vesta/data/upgrades" ]; then
-    mkdir -p /usr/local/vesta/data/upgrades
-fi
-
-VESTA="/usr/local/vesta"
-
-# show changelog after update
-echo "1" > /usr/local/vesta/data/upgrades/show_changelog
-chmod a=rw /usr/local/vesta/data/upgrades/show_changelog
 
 # SSL fix for Apache 2.4.65+
 if [ ! -f "/usr/local/vesta/data/upgrades/fixssl3.conf" ]; then
