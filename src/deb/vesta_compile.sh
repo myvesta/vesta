@@ -1276,8 +1276,8 @@ if [ "$PHP_B" = true ]; then
                   --enable-fpm \
                   --with-zlib \
                   --with-openssl \
-                  --with-fpm-user=admin \
-                  --with-fpm-group=admin \
+                  --with-fpm-user=adminmyvesta \
+                  --with-fpm-group=adminmyvesta \
                   --with-mysqli \
                   --with-curl \
                   --enable-mbstring \

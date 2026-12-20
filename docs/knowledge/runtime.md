@@ -29,6 +29,21 @@ For example, consult `bin/v-add-web-domain` for the writer, `example-of-linux-ro
 - **Observability** starts at `$VESTA/log/system.log`, `error.log` in the same directory and `data/users/<user>/history.log`. Check service logs and the relevant queue for deferred operations. Domain logs commonly live under `/var/log/<service>/domains/`.
 - **Panel versus hosted sites** matters when tracing configuration. The panel has its own nginx and PHP distribution under `$VESTA`, commonly on port 8083. Check [panel port changes](../../bin/v-change-vesta-port), [panel PHP defaults](../../src/deb/for-download/php/php.ini) and [panel bootstrap](../../web/inc/main.php). A hosted site's PHP version and HTTP listener are separate.
 
+## Panel service account
+
+The Debian installer creates `adminmyvesta` as a locked system user with its own group, no home directory and a nologin shell. The panel nginx and PHP-FPM workers and both ends of the FPM socket use this identity. Only the service account receives the [myVesta sudoers rule](../../install/debian/13/sudo/adminmyvesta). The panel administrator and hostname site still belong to the hosting account `admin`. The service account has no hosting records.
+
+On existing installations, deploy the matching sources and schedule a short panel outage. Package updates leave the account switch to the operator. Run [the migration](../../upd/migrate_panel_account.sh) as root, first with `--check` and then without it.
+
+```bash
+bash /usr/local/vesta/upd/migrate_panel_account.sh --check
+bash /usr/local/vesta/upd/migrate_panel_account.sh
+```
+
+Preflight requires the standard sudoers file, the Debian admin crontab and a free service name. Review custom sudo rules, scheduled commands and hard-linked panel files before proceeding. The migration saves configurations and ownership metadata under a private directory in `/root`, stops a running panel, replaces the policy, splits [maintenance jobs](services.md#cron-firewall-and-system-services), validates configurations and starts the panel if it was running. A failure triggers rollback. Keep the printed backup path until verification is complete. The marker `data/upgrades/panel-account` selects the migrated behavior on subsequent updates and cron rebuilds.
+
+Within `$VESTA`, the migration replaces each matching admin owner or group without following symbolic links. Existing sessions are retained in a private panel directory (0700), and an optional `web/inc/login_url.php` is mode 0600. The log directory stays root-owned with the panel group and mode 0750. PHP writes `log/fpm-php.log` as the service account. Log rotation preserves file ownership. Confirm the worker identities, socket ownership, absence of a panel sudo grant for `admin`, and login after the switch.
+
 ## How changes reach installations
 
 1. [vst-install-debian.sh](../../install/vst-install-debian.sh) detects the release and chooses packages, service configurations and defaults. Search for the release branch, the service and the destination. [install/debian](../../install/debian/) contains multiple generations of inputs. Directory presence alone does not establish current release support.

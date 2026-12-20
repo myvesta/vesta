@@ -32,6 +32,8 @@ Run `bash test/test-after-concrete-fixes/wordpress-install-directory.sh` to veri
 
 On Debian, run `bash test/test-after-concrete-fixes/website-clone-directory.sh` as root to check same-account and cross-account clones with real `rsync` permissions and fixture database commands. The test also checks that redirected destinations are rejected before import. Pass `--normal-only` to compare successful clones against an earlier version without running the rejection cases.
 
+Run `bash test/test-after-concrete-fixes/panel-account.sh` to check panel worker configuration, sudoers templates, maintenance cron routing, archive selection and the rollback handler in a temporary tree. Test the actual account migration only on a disposable Debian installation.
+
 ## PHP web tests
 
 Keep PHP panel tests in [`test/web/`](web/). Run `php test/web/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.

@@ -34,8 +34,12 @@ fi
 if [ ! -d  "$sessions" ]; then
     # Creating new session dir
     mkdir $sessions
-    chown admin:admin $sessions
-    chmod 770 $sessions
+    owner=admin
+    if [ -f "$VESTA/data/upgrades/panel-account" ]; then
+        owner=adminmyvesta
+    fi
+    chown "$owner:$owner" "$sessions"
+    chmod 700 "$sessions"
 
     # Updating php.ini
     if [ -z "$(grep $sessions $conf)" ]; then

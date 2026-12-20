@@ -1,0 +1,7 @@
+# Created by myVesta installer
+Defaults:adminmyvesta env_keep="VESTA=/usr/local/vesta"
+Defaults:adminmyvesta !requiretty
+Defaults:root !requiretty
+
+# sudo is limited to myVesta scripts
+adminmyvesta   ALL=NOPASSWD:/usr/local/vesta/bin/*

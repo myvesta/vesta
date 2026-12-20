@@ -20,17 +20,17 @@ if (empty($user)) {
     return_ajax_result(5, '', "User is required");
 }
 
-if (empty($hash)) {
-    return_ajax_result(4, '', "Hash is required");
+if (!is_string($hash) || !preg_match('/^[A-Za-z0-9]{16}$/D', $hash)) {
+    return_ajax_result(4, '', "Invalid hash");
 }
 
 if (!is_dir("/home/$user")) {
     return_ajax_result(3, '', "User doesn't exist");
 }
 
-$log_file  = "/home/admin/tmp/$user-$hash.log";
-$lock_file = "/home/admin/tmp/$user-$hash.lock";
-$exit_code_file = "/home/admin/tmp/$user-$hash.exit_code";
+$log_file  = "/usr/local/vesta/data/panel-tmp/$user-$hash.log";
+$lock_file = "/usr/local/vesta/data/panel-tmp/$user-$hash.lock";
+$exit_code_file = "/usr/local/vesta/data/panel-tmp/$user-$hash.exit_code";
 
 if (!is_file($log_file)) {
     return_ajax_result(2, '', "Log file doesn't exist");

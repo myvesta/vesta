@@ -77,7 +77,7 @@ if [[ "$SUDO_STATUS" != 0 ]]; then exit "$SUDO_STATUS"; fi
 shift 3
 exec "$@"
 EOF
-printf '#!/usr/bin/env bash\nexit 0\n' > "$VESTA/bin/chown"
+printf '#!/usr/bin/env bash\necho "$1" > "$VESTA/owner"\n' > "$VESTA/bin/chown"
 chmod +x "$VESTA/bin/"{tar,gzip,sudo,chown}
 
 run_backup() {
@@ -107,8 +107,12 @@ check_payload "$archive" "./web/$domain/domain_data.tar.gz" ./public_html/marker
 check_payload "$archive" ./user_dir/files.tar.gz files/marker
 check_payload "$archive" "./mail/$domain/accounts.tar.gz" local/marker
 
+grep -Fxq admin:fixture "$VESTA/owner"
+mkdir -p "$VESTA/data/upgrades"
+touch "$VESTA/data/upgrades/panel-account"
 ln -s -- "$linked" "$mail/linked"
 run_backup 'changing files in a mix of local and linked mailboxes' 0 1 0 0
+grep -Fxq adminmyvesta:fixture "$VESTA/owner"
 test "$(grep -cF 'file changed as we read it' "$VESTA/output")" -eq 4
 archive=$(find "$VESTA/backup" -name 'fixture.*.tar')
 check_payload "$archive" "./mail/$domain/accounts.tar.gz" local/marker

@@ -10,6 +10,11 @@ if [ ! -e "/usr/local/vesta/data/users/admin" ]; then
     exit
 fi
 
+# Keep separately upgraded packages usable until the explicit account migration.
+if [ -d /usr/local/vesta/data/users/admin ] && [ ! -f /usr/local/vesta/data/upgrades/panel-account ]; then
+    sed -Ei 's/^([[:space:]]*(user|group|listen\.owner|listen\.group)[[:space:]]*=[[:space:]]*)adminmyvesta\b/\1admin/' /usr/local/vesta/php/etc/php-fpm.conf || exit 1
+fi
+
 echo "=== Restarting vesta services after vesta-php update"
 service vesta stop
 service vesta start

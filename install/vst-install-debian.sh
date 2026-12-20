@@ -341,6 +341,12 @@ if [ "x$(id -u)" != 'x0' ]; then
     check_error 1 "Script can be run executed only by root"
 fi
 
+# Never grant panel privileges to an existing account or group.
+if getent passwd adminmyvesta >/dev/null || getent group adminmyvesta >/dev/null ||
+    [ -e /etc/sudoers.d/adminmyvesta ] || [ -e /etc/cron.d/myvesta-panel ]; then
+    check_result 1 "Panel account or configuration already exists. Use upd/migrate_panel_account.sh for upgrades."
+fi
+
 # Checking admin user account
 if [ ! -z "$(grep ^admin: /etc/passwd)" ] && [ -z "$force" ]; then
     echo 'Please remove admin user account before proceeding.'
@@ -704,6 +710,11 @@ apt-get -y remove vesta vesta-nginx vesta-php > /dev/null 2>&1
 apt-get -y purge vesta vesta-nginx vesta-php > /dev/null 2>&1
 rm -rf $VESTA > /dev/null 2>&1
 
+# Create the locked service identity before package scripts start the panel.
+/usr/sbin/useradd --system --user-group --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin --comment "myVesta panel" adminmyvesta
+check_result $? "Cannot create adminmyvesta"
+
 
 #----------------------------------------------------------#
 #                     Package Excludes                     #
@@ -918,8 +929,13 @@ fi
 
 echo "== Installing sudo configuration"
 mkdir -p /etc/sudoers.d
-cp -f $vestacp/sudo/admin /etc/sudoers.d/
-chmod 440 /etc/sudoers.d/admin
+visudo -cqf "$vestacp/sudo/adminmyvesta" &&
+    install -o root -g root -m 0440 "$vestacp/sudo/adminmyvesta" /etc/sudoers.d/adminmyvesta
+check_result $? "Cannot install panel sudoers policy"
+if [ -e /etc/sudoers.d/admin ]; then
+    mv /etc/sudoers.d/admin "$vst_backups/sudoers-admin"
+    check_result $? "Cannot retire old admin sudoers policy"
+fi
 
 echo "== Configuring system env"
 echo "export VESTA='$VESTA'" > /etc/profile.d/vesta.sh
@@ -945,7 +961,12 @@ chmod -R 750 $VESTA/data/queue
 chmod 660 $VESTA/log/*
 rm -f /var/log/vesta
 ln -s $VESTA/log /var/log/vesta
-chmod 770 $VESTA/data/sessions
+source "$VESTA/func/panel-account.sh" &&
+    configure_panel_workers "$VESTA/nginx/conf/nginx.conf" "$VESTA/php/etc/php-fpm.conf" &&
+    prepare_panel_files &&
+    mkdir -p "$VESTA/data/upgrades" &&
+    touch "$VESTA/data/upgrades/panel-account"
+check_result $? "Cannot initialize panel permissions"
 
 echo "== Generating vesta.conf"
 rm -f $VESTA/conf/vesta.conf 2>/dev/null
@@ -1869,9 +1890,6 @@ if [ "$exim" = 'yes' ] && { [ "$mysql" = 'yes' ] || [ "$mysql8" = 'yes' ]; } the
     chmod a+rw /var/log/roundcube/errors.log
 fi
 
-# Vesta data sessions permissions
-chown admin:admin $VESTA/data/sessions
-
 echo "== Configuring system ips (this can take a few minutes, relax)"
 $VESTA/bin/v-update-sys-ip
 
@@ -2054,8 +2072,8 @@ fi
 #update-rc.d vesta defaults
 currentservice='vesta'
 ensure_startup $currentservice
-ensure_start $currentservice
-chown admin:admin $VESTA/data/sessions
+systemctl restart vesta
+check_result $? "Cannot start panel workers"
 
 echo "== Adding notifications"
 $VESTA/upd/add_notifications.sh
@@ -2240,7 +2258,7 @@ secretquery=''
 if [ ! -z "$secret_url" ]; then
     echo "=== Set secret URL: $secret_url"
     echo "<?php \$login_url='$secret_url';" > /usr/local/vesta/web/inc/login_url.php
-    chown admin:admin /usr/local/vesta/web/inc/login_url.php
+    chown adminmyvesta:adminmyvesta /usr/local/vesta/web/inc/login_url.php
     chmod 0600 /usr/local/vesta/web/inc/login_url.php
     secretquery="?$secret_url"
 fi

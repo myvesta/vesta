@@ -36,9 +36,18 @@ else
     systemctl enable vesta
 fi
 
+# Account migration is a separate maintenance operation on existing installations.
+panel_user=admin
+if [ -f /usr/local/vesta/data/upgrades/panel-account ]; then
+    panel_user=adminmyvesta
+else
+    echo "=== Schedule the panel account migration with bash /usr/local/vesta/upd/migrate_panel_account.sh ==="
+fi
+install -d -m 2750 -o root -g "$panel_user" /usr/local/vesta/data/panel-tmp
+
 # Fix login_url.php permissions
 if [ -f "/usr/local/vesta/web/inc/login_url.php" ]; then
-    chown admin:admin /usr/local/vesta/web/inc/login_url.php
+    chown "$panel_user:$panel_user" /usr/local/vesta/web/inc/login_url.php
     chmod 0600 /usr/local/vesta/web/inc/login_url.php
 fi
 
@@ -48,10 +57,11 @@ if [ ! -f "/usr/local/vesta/data/upgrades/fix-php-fpm-sockets-permissions" ]; th
     bash /usr/local/vesta/upd/harden_php_fpm.sh
 fi
 
-# Reset admin sudo environment
-if [ ! -f "/usr/local/vesta/data/upgrades/sudoers-admin-env_reset" ]; then
+# Limit the legacy environment until migration. Never recreate a retired grant.
+if [ "$panel_user" = admin ] && [ -f /etc/sudoers.d/admin ] &&
+    [ ! -f "/usr/local/vesta/data/upgrades/sudoers-admin-env_reset" ]; then
     echo "== Reset admin sudo environment"
-    cp -f /usr/local/vesta/install/debian/13/sudo/admin /etc/sudoers.d/admin
+    sed -i 's|^Defaults env_keep="VESTA"$|Defaults:admin env_keep="VESTA=/usr/local/vesta"|' /etc/sudoers.d/admin
     chmod 440 /etc/sudoers.d/admin
     chown root:root /etc/sudoers.d/admin
     touch /usr/local/vesta/data/upgrades/sudoers-admin-env_reset

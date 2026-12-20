@@ -6,6 +6,11 @@ if [ "$1" != "configure" ]; then
     exit 0
 fi
 
+# Keep separately upgraded packages usable until the explicit account migration.
+if [ -d /usr/local/vesta/data/users/admin ] && [ ! -f /usr/local/vesta/data/upgrades/panel-account ]; then
+    sed -Ei 's/^([[:space:]]*user[[:space:]]+)adminmyvesta\b/\1admin/' /usr/local/vesta/nginx/conf/nginx.conf || exit 1
+fi
+
 # Touch and set permisions on default log files on installation
 update-rc.d vesta defaults >/dev/null
 invoke-rc.d vesta start || true

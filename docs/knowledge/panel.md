@@ -38,6 +38,6 @@ Use the WordPress dialog as a working example. The [Cursor walkthrough](../../.c
 
 ## Long-running actions
 
-[v-spawn-ajax-process](../../bin/v-spawn-ajax-process) returns a job identifier. [v-handle-spawned-ajax-process](../../bin/v-handle-spawned-ajax-process) reads it on stdin, manages a lock, captures output and records the command status. The current file convention is `/home/admin/tmp/<user>-<hash>.{log,lock,exit_code}` with a short cleanup delay after completion.
+[v-spawn-ajax-process](../../bin/v-spawn-ajax-process) returns a job identifier. [v-handle-spawned-ajax-process](../../bin/v-handle-spawned-ajax-process) reads it on stdin, manages a lock, captures output and records the command status. The current file convention is `$VESTA/data/panel-tmp/<user>-<hash>.{log,lock,exit_code}` with a short cleanup delay after completion. The root-owned setgid directory lets the [panel service account](runtime.md#panel-service-account) read job output without granting the hosting account access.
 
 `myvesta_get_disabled_textarea` can start polling through `startWatchingSpawnedAjaxProcess`. The [watch endpoint](../../web/ajax/watch-spawned-ajax-process.php) matches the effective user and returns JSON. In a normal poll `code=0` means running and `code=1` means the lock is gone. **Command success depends on `exit_code`.** Missing files and request errors need their own handling. Test completion, cancellation of confirmation, a failed command, repeated opens and a late poll. Avoid exposing sensitive command output.

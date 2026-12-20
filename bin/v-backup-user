@@ -681,7 +681,12 @@ local_backup(){
     cd $tmpdir
     tar -cf $BACKUP/$user.$backup_new_date.tar .
     chmod 640 $BACKUP/$user.$backup_new_date.tar
-    chown admin:$user $BACKUP/$user.$backup_new_date.tar
+    # The panel nginx worker serves local downloads using X-Accel-Redirect.
+    local archive_owner=admin
+    if [[ -f $VESTA/data/upgrades/panel-account ]]; then
+        archive_owner=adminmyvesta
+    fi
+    chown "$archive_owner:$user" "$BACKUP/$user.$backup_new_date.tar"
     localbackup='yes'
     echo -e "$(date "+%F %T") Local: $BACKUP/$user.$backup_new_date.tar" |\
         tee -a $BACKUP/$user.log

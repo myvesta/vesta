@@ -607,15 +607,58 @@ read_cron_record() {
     CMD=${BASH_REMATCH[7]} SUSPENDED=${BASH_REMATCH[8]}
 }
 
+# Only the exact maintenance commands shipped by myVesta can leave admin's
+# unprivileged crontab. Never copy arbitrary commands or arguments to cron.d.
+is_panel_cron_command() {
+    [[ $1 == 'sudo /usr/local/vesta/bin/'* ]] || return 1
+    case "${1#sudo /usr/local/vesta/bin/}" in
+        'v-update-sys-queue disk'|'v-update-sys-queue traffic'|'v-update-sys-queue webstats'|\
+        'v-update-sys-queue backup'|'v-update-sys-queue restart'|'v-update-sys-queue letsencrypt'|\
+        'v-update-sys-queue dns-cluster'|'v-cron-detect-services-state-change 1'|\
+        v-backup-users|v-update-user-stats|v-update-sys-rrd|v-cron-system-fixes|\
+        v-fix-website-permissions-for-all-websites-only-php|v-df-snapshot-make|\
+        v-df-snapshot-logs-cleaner|v-update-sys-vesta-all|v-update-letsencrypt-ssl|\
+        v-update-sys-bunnycdn-ips|v-add-vesta-softaculous) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Render from parsed panel records, never from the hosting user's crontab.
+# During migration also collect the exact lines to retire from that crontab.
+render_panel_cron() {
+    local line MIN HOUR DAY MONTH WDAY CMD SUSPENDED schedule
+    printf '%s\n' '# Managed by myVesta' 'VESTA=/usr/local/vesta'
+    while IFS= read -r line || [[ -n $line ]]; do
+        read_cron_record "$line" || return 1
+        [[ $SUSPENDED == no ]] && is_panel_cron_command "$CMD" || continue
+        schedule="$MIN $HOUR $DAY $MONTH $WDAY"
+        printf '%s root %s\n' "$schedule" "${CMD#sudo }" || return 1
+        if [[ -n ${2:-} ]]; then
+            printf '%s %s\n' "$schedule" "$CMD" >> "$2" || return 1
+        fi
+    done < "$1"
+}
+
 # Sync cronjobs with system cron
 sync_cron_jobs() {
+    local panel_cron=false tmp
     source $USER_DATA/user.conf
+    if [[ $user == admin && -f $VESTA/data/upgrades/panel-account ]]; then
+        panel_cron=true
+        tmp=$(mktemp /etc/cron.d/.myvesta-panel.XXXXXX) || check_result "$E_DISK" "Cannot stage panel cron"
+        if ! render_panel_cron "$USER_DATA/cron.conf" > "$tmp" ||
+            ! chmod 0644 "$tmp" || ! mv -f "$tmp" /etc/cron.d/myvesta-panel; then
+            rm -f "$tmp"
+            check_result "$E_PARSING" "Cannot install panel cron"
+        fi
+    fi
     if [ -e "/var/spool/cron/crontabs" ]; then
         crontab="/var/spool/cron/crontabs/$user"
     else
         crontab="/var/spool/cron/$user"
     fi
     rm -f $crontab
+    touch "$crontab"
     if [ "$CRON_REPORTS" = 'yes' ]; then
         echo "MAILTO=$CONTACT" > $crontab
         echo 'CONTENT_TYPE="text/plain; charset=utf-8"' >> $crontab
@@ -623,6 +666,9 @@ sync_cron_jobs() {
     while IFS= read -r line || [[ -n $line ]]; do
         read_cron_record "$line" || check_result "$E_PARSING" "Invalid cron record"
         if [ "$SUSPENDED" = 'no' ]; then
+            if $panel_cron && is_panel_cron_command "$CMD"; then
+                continue
+            fi
             echo "$MIN $HOUR $DAY $MONTH $WDAY $CMD" |\
                 sed -e "s/%quote%/'/g" -e "s/%dots%/:/g" \
                 >> $crontab
