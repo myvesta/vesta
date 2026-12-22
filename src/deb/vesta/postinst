@@ -602,6 +602,25 @@ if [ ! -f "/usr/local/vesta/data/upgrades/apache_status_public_access" ]; then
     fi
 fi
 
+# Fix backup download path for newer nginx versions
+panel_nginx_conf="$VESTA/nginx/conf/nginx.conf"
+backup_location='/^[[:space:]]*location[[:space:]]+\/backup\/[[:space:]]*\{/,/\}/'
+if [ -f "$panel_nginx_conf" ] && sed -nE "${backup_location}p" "$panel_nginx_conf" | grep -qE '^[[:space:]]*root[[:space:]]+/;'; then
+    echo "=== Fixing backup download path in myVesta nginx configuration"
+    panel_nginx_backup=$(mktemp)
+    cp -p "$panel_nginx_conf" "$panel_nginx_backup"
+    sed -i -E "${backup_location} s/^([[:space:]]*)root([[:space:]]+)\/;/\1alias   \/backup\/;/" "$panel_nginx_conf"
+    if "$VESTA/nginx/sbin/vesta-nginx" -t; then
+        if [ -s /var/run/vesta-nginx.pid ]; then
+            kill -HUP "$(cat /var/run/vesta-nginx.pid)"
+        fi
+    else
+        echo "=== WARNING: nginx configuration test failed, restoring the previous one"
+        cp -p "$panel_nginx_backup" "$panel_nginx_conf"
+    fi
+    rm -f "$panel_nginx_backup"
+fi
+
 # Run custom triggers
 if [ -x "/root/vesta-patch.sh" ]; then
     /root/vesta-patch.sh
