@@ -34,6 +34,8 @@ On Debian, run `bash test/test-after-concrete-fixes/website-clone-directory.sh` 
 
 Run `bash test/test-after-concrete-fixes/panel-account.sh` to check panel worker configuration, sudoers templates, maintenance cron routing, archive selection and the rollback handler in a temporary tree. Test the actual account migration only on a disposable Debian installation.
 
+Run `bash test/test-after-concrete-fixes/panel-backup-location.sh` on Debian to check the panel nginx `/backup/` location in both templates and the postinst update of existing configurations, including repeat runs and restoration after a failed nginx test. The fixture uses a stubbed `vesta-nginx`.
+
 ## PHP web tests
 
 Keep PHP panel tests in [`test/web/`](web/). Run `php test/web/test-edit-web-letsencrypt.php` from the repository root to check that a Let's Encrypt validation failure reaches the web-domain editor when an existing FTP row is submitted unchanged. This test uses fixture commands and does not request a certificate or modify an account.

@@ -13,7 +13,7 @@
 | Move between installations | [v-transfer](../../bin/v-transfer) and [SSH/rsync helpers](../../func/remote-ssh-rsync.sh). Check [normalization](../../bin/v-normalize-restored-user) for nameservers and IPs |
 | Move within a server | Compare [site clone](../../bin/v-clone-website) and [domain and database move](../../bin/v-move-domain-and-database-to-account) |
 
-After [panel account migration](runtime.md#panel-service-account), local archives are owned by `adminmyvesta:<user>` with mode 0640. The panel nginx serves downloads through its internal `/backup/` location. Migration transfers matching single-link archives owned by `admin` there and preserves the account group. Check separate storage paths manually.
+After [panel account migration](runtime.md#panel-service-account), local archives are owned by `adminmyvesta:<user>` with mode 0640. The panel nginx serves downloads through its internal `/backup/` location. That location must use `alias /backup/;`, because `root /;` resolves to the nginx prefix on nginx 1.31.11. The `vesta` package postinst updates existing configurations. Migration transfers matching single-link archives owned by `admin` there and preserves the account group. Check separate storage paths manually.
 
 The default local directory is `/backup`. Check `BACKUP`, `OVERRIDE_BACKUP_PATH`, storage target, package retention (`BACKUPS`), exclusions, disk and load checks, and any allowed time window. A queued job, a registered backup and an available archive are three separate facts. The scripts have local and remote storage branches. The test suite expects a local archive.
 
