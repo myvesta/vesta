@@ -89,6 +89,15 @@ fi
 conf="$VESTA/data/firewall/banlist.conf"
 check_ip=$(grep "IP='$ip' CHAIN='$chain'" $conf 2>/dev/null)
 if [ -z "$check_ip" ]; then
+    # IP is not in banlist, but it may still be left in nginx deny rules
+    nginx_block="/etc/nginx/conf.d/block.conf"
+    if [ "$chain" = "WEB" ] && grep -qxF "deny $ip;" "$nginx_block" 2>/dev/null; then
+        esc_ip=$(echo "$ip" | sed 's|[./]|\\&|g')
+        sed -i "/^deny $esc_ip;$/d" "$nginx_block"
+        systemctl reload nginx
+        log_event "$OK" "$ARGUMENTS"
+        exit 0
+    fi
     exit 1; # IP not found in banlist
 fi
 
