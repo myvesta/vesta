@@ -131,6 +131,7 @@ if ($phpgate_the_same_ip==false) {
     //ini_set('display_errors',1); ini_set('display_startup_errors',1); error_reporting(-1);
 
     // set default values
+    $phpgate_current_ip_counter=0;
     if (isset($phpgate_ban_time)==false) $phpgate_ban_time=86400; // 24 hours
     if (isset($phpgate_extend_ban_time)==false) $phpgate_extend_ban_time=true;
     if (isset($phpgate_max_retry)==false) $phpgate_max_retry=5;
