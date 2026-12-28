@@ -18,7 +18,7 @@ function phpgate_cut_request($msg="", $code=404) {
 
 function phpgate_make_html_page($title, $msg) {
     $h1=$title;
-    if ($title=="" || $title=="bot traffic detected") $title=$_SERVER['HTTP_HOST'];
+    if ($title=="" || $title=="Bot traffic detected") $title=$_SERVER['HTTP_HOST'];
     $html = "<html><head><title>".$title."</title></head><body><center><h1>".$h1."</h1><br /><p>".$msg."</p></center></body></html>";
     return $html;
 }
@@ -43,8 +43,9 @@ function phpgate_count_limit_bot($name, $is_it_bot_or_specific_endpoint=1, $max_
     global $phpgate_run_counter_or_ban, $phpgate_cut_msg, $phpgate_cut_code, $phpgate_ip, $phpgate_counter_key, $phpgate_banned_key, $phpgate_cut_retry_after, $phpgate_find_time, $phpgate_ban_time, $phpgate_max_retry, $phpgate_agent_strings, $phpgate_extend_ban_time;
     $name_original=$name;
     $phpgate_run_counter_or_ban=true;
-    if ($is_it_bot_or_specific_endpoint==1 && isset($phpgate_agent_strings[$name])) $phpgate_max_retry=$phpgate_agent_strings[$name];
-    else $phpgate_max_retry=$max_retry;
+    //if ($is_it_bot_or_specific_endpoint==1 && isset($phpgate_agent_strings[$name])) $phpgate_max_retry=$phpgate_agent_strings[$name];
+    //else 
+    $phpgate_max_retry=$max_retry;
     $phpgate_find_time=$find_time;
     $phpgate_ban_time=$ban_time;
     $name=str_replace(' ', '_', $name);
