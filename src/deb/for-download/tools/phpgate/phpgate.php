@@ -11,7 +11,7 @@ function phpgate_cut_request($msg="", $code=404) {
     if (isset($phpgate_cut_retry_after)) header('Retry-After: '.$phpgate_cut_retry_after);
     if ($msg!="") {
         if (strpos($msg, '<html')!==false) echo $msg;
-        else echo phpgate_make_html_page('Bot traffic detected', $msg);
+        else echo phpgate_make_html_page($_SERVER['SERVER_NAME'], $msg);
     }
     exit;
 }
@@ -19,7 +19,10 @@ function phpgate_cut_request($msg="", $code=404) {
 function phpgate_make_html_page($title, $msg) {
     $h1=$title;
     if ($title=="" || $title=="Bot traffic detected") $title=$_SERVER['HTTP_HOST'];
-    $html = "<html><head><title>".$title."</title></head><body><center><h1>".$h1."</h1><br /><p>".$msg."</p></center></body></html>";
+    $html = "<html><head><title>".$title."</title></head><body><center><h1>".$h1."</h1><br /><p>";
+    if (strpos($msg, '<script')!==false) $html .= $msg;
+    else $html .= "<script>document.write('".$msg."');</script>";
+    $html .= "</p></center></body></html>";
     return $html;
 }
 
@@ -59,8 +62,8 @@ function phpgate_count_limit_bot($name, $is_it_bot_or_specific_endpoint=1, $max_
     $phpgate_banned_key='phpgate_banned_'.$name; // we don't want to ban this IP separately, that's why we are using the same 'key value' for this 'name' (agent string/specific_endpoint), so it will ban this 'name' whatever IP is used
     $phpgate_extend_ban_time=false;
     if ($message=='') {
-        if ($is_it_bot_or_specific_endpoint==1) $message="Slow down. You're crawling too fast and aggressively. Maximum number of requests per minute is ".$phpgate_max_retry.".";
-        if ($is_it_bot_or_specific_endpoint==2) $message='Slow down. Right now there are too many requests for <b>'.$name_original.'</b> query from bot agents. Maximum number of requests for <b>'.$name_original.'</b> query per '.$find_time.' seconds is '.$phpgate_max_retry.'.';
+        if ($is_it_bot_or_specific_endpoint==1) $message="Bot traffic detected. Slow down. You are crawling too fast and aggressively. Maximum number of requests per minute is ".$phpgate_max_retry.".";
+        if ($is_it_bot_or_specific_endpoint==2) $message='Bot traffic detected. Slow down. Right now there are too many requests for <b>'.$name_original.'</b> query from bot agents. Maximum number of requests for <b>'.$name_original.'</b> query per '.$find_time.' seconds is '.$phpgate_max_retry.'.';
     }
     if ($message!='') $phpgate_cut_msg=$message;
     $phpgate_cut_code=$code;
@@ -78,7 +81,7 @@ function phpgate_count_limit_ip($max_retry=3, $find_time=60, $ban_time=86400) {
     $phpgate_counter_key='phpgate_ip_'.$phpgate_ip; // look for this IP in memcached
     $phpgate_banned_key=phpgate_convert_ip_to_key($phpgate_ip); // look for this key in memcached
     $phpgate_extend_ban_time=false;
-    $phpgate_cut_msg="Slow down. You're crawling too fast and aggressively.";
+    $phpgate_cut_msg="Bot traffic detected. Slow down. You are crawling too fast and aggressively.";
     $phpgate_cut_code=429;
     $phpgate_cut_retry_after=$phpgate_find_time;
 }
