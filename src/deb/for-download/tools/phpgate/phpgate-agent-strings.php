@@ -1,11 +1,16 @@
 <?php
 
 function phpgate_bot_detected($agent_string, $block_after) {
+    global $phpgate_allow_bot_limit_per_domain;
     if ($block_after == -1) {
         phpgate_cut_request();
     }
     if ($block_after > 0) {
-        phpgate_count_limit_bot($agent_string, 1, $block_after);
+        if (!isset($phpgate_allow_bot_limit_per_domain) || $phpgate_allow_bot_limit_per_domain == false) {
+            phpgate_count_limit_bot($agent_string, 1, $block_after);
+        } else {
+            phpgate_count_limit_bot($agent_string."-".$_SERVER['SERVER_NAME'], 1, $block_after);
+        }
     }
 
 }
